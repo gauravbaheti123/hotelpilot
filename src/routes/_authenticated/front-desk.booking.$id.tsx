@@ -168,6 +168,7 @@ function BookingDetailPage() {
 
   // dialogs
   const [shiftOpen, setShiftOpen] = useState(false);
+  const [shiftPickOpen, setShiftPickOpen] = useState(false);
   const [shiftBrId, setShiftBrId] = useState<string>("");
   const [shiftToRoom, setShiftToRoom] = useState<string>("");
   const [shiftReason, setShiftReason] = useState("");
@@ -326,7 +327,27 @@ function BookingDetailPage() {
   // <CheckoutDialog/>, which reads live folio balance (not the stale
   // bookings.balance_amount) and enforces the pending-KOT lock.
 
+  /** Live room slices that can be shifted — at most one per room (the latest). */
+  function liveShiftSlices() {
+    const live = (b?.booking_rooms ?? [])
+      .filter((x: any) => x.room_id && !x.actual_check_out && x.status !== "shifted")
+      .sort((a: any, c: any) => String(c.check_in).localeCompare(String(a.check_in)));
+    const seen = new Set<string>();
+    return live.filter((x: any) => (seen.has(x.room_id) ? false : (seen.add(x.room_id), true)));
+  }
+
+  /** Header/menu "Shift room": never guess on a multi-room booking. */
+  function startShift() {
+    const live = liveShiftSlices();
+    if (live.length === 0) return toast.error("No active room to shift on this booking");
+    if (live.length === 1) return openShift(live[0].id);
+    setShiftPickOpen(true);
+  }
+
   function openShift(brId: string) {
+    const picked = b?.booking_rooms.find((x) => x.id === brId);
+    if (!picked || !picked.room_id) return toast.error("Could not tell which room to shift. Refresh and try again.");
+    setShiftPickOpen(false);
     setShiftBrId(brId);
     setShiftToRoom("");
     setShiftReason("");
@@ -626,7 +647,7 @@ function BookingDetailPage() {
               {canCheckIn && <Button onClick={checkIn}><LogIn className="h-4 w-4 mr-1" /> Check-in</Button>}
               {canCheckOut && <Button onClick={() => setCheckoutOpen(true)}><LogOut className="h-4 w-4 mr-1" /> Check-out</Button>}
               {canShift && (b.booking_rooms.filter((x: any) => x.room_id && !x.actual_check_out && x.status !== "shifted").sort((a: any, c: any) => String(c.check_in).localeCompare(String(a.check_in)))[0] ?? b.booking_rooms[0]) && (
-                <Button variant="outline" onClick={() => openShift((b.booking_rooms.filter((x: any) => x.room_id && !x.actual_check_out && x.status !== "shifted").sort((a: any, c: any) => String(c.check_in).localeCompare(String(a.check_in)))[0] ?? b.booking_rooms[0]).id)}>
+                <Button variant="outline" onClick={() => startShift()}>
                   <ArrowLeftRight className="h-4 w-4 mr-1" /> Shift room
                 </Button>
               )}
@@ -676,7 +697,7 @@ function BookingDetailPage() {
                     </DropdownMenuItem>
                   )}
                   {canShift && (b.booking_rooms.filter((x: any) => x.room_id && !x.actual_check_out && x.status !== "shifted").sort((a: any, c: any) => String(c.check_in).localeCompare(String(a.check_in)))[0] ?? b.booking_rooms[0]) && (
-                    <DropdownMenuItem onClick={() => openShift((b.booking_rooms.filter((x: any) => x.room_id && !x.actual_check_out && x.status !== "shifted").sort((a: any, c: any) => String(c.check_in).localeCompare(String(a.check_in)))[0] ?? b.booking_rooms[0]).id)}>
+                    <DropdownMenuItem onClick={() => startShift()}>
                       <ArrowLeftRight className="h-4 w-4 mr-2" /> Shift room
                     </DropdownMenuItem>
                   )}
@@ -888,10 +909,24 @@ function BookingDetailPage() {
         )}
 
         {/* SHIFT DIALOG */}
+        <Dialog open={shiftPickOpen} onOpenChange={setShiftPickOpen}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Which room do you want to shift?</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-2">
+              {liveShiftSlices().map((x: any) => (
+                <Button key={x.id} variant="outline" className="justify-start" onClick={() => openShift(x.id)}>
+                  <ArrowLeftRight className="h-4 w-4 mr-2" /> Room {x.rooms?.room_number ?? "—"}
+                </Button>
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
         <Dialog open={shiftOpen} onOpenChange={setShiftOpen}>
           <DialogContent className="max-w-lg">
             <DialogHeader>
-              <DialogTitle>Shift room — Step {shiftStep} of {SHIFT_LAST_STEP}</DialogTitle>
+              <DialogTitle>Shift room{(() => { const n = (b.booking_rooms.find((x: any) => x.id === shiftBrId) as any)?.rooms?.room_number; return n ? ` ${n}` : ""; })()} — Step {shiftStep} of {SHIFT_LAST_STEP}</DialogTitle>
             </DialogHeader>
             {(() => {
               const br = b.booking_rooms.find((x) => x.id === shiftBrId);
