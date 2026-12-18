@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import {
   inr, inrRound, recomputeFolio, computeBillDiscountAmount,
   distributeWithRemainder, weightedGstRate, netSubtotalOf,
-  settlementPaidTotal, isHoldPayment, overpaymentError, expandRoomNights,
+  settlementPaidTotal, isHoldPayment, overpaymentError,
   type BillDiscount,
 } from "@/lib/billing";
 import { DiscountDialog, type DiscType } from "@/components/DiscountDialog";
@@ -32,22 +32,9 @@ import { Percent } from "lucide-react";
 import { reportQueryError } from "@/lib/queryError";
 import { toastError, BusinessError } from "@/lib/errorMessage";
 import { finalizeFolioSettlement } from "@/lib/folioFinalize";
+import { buildSplitUnits, assignSplitCharges, readFreshSplitSnapshot, splitCoverageError, type SplitCharge } from "@/lib/splitSnapshot";
 
-interface Charge {
-  id: string; charge_type: string; description: string;
-  qty: number; rate: number; amount: number;
-  gst_rate: number; gst_amount: number;
-  hsn_code?: string | null;
-  source_table?: string | null; source_id?: string | null;
-  /** Ref of the segment (food/laundry) bill this charge came from — must be
-   *  carried onto split copies, otherwise the folio print can no longer
-   *  consolidate the items into one "Food Bill (Ref: …)" line. */
-  segment_bill_ref?: string | null;
-  charged_on?: string | null;
-  discount_type?: DiscType | null;
-  discount_value?: number | null;
-  discount_amount?: number | null;
-}
+type Charge = SplitCharge;
 
 interface Props {
   open: boolean;
@@ -107,8 +94,10 @@ function round2(n: number) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
-export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: chargesProp, onDone }: Props) {
+export function SplitBillDialog({ open, onOpenChange, folio: folioProp, booking, charges: chargesProp, onDone }: Props) {
   const { user, roles } = useAuth();
+  const [liveFolio, setLiveFolio] = useState<any>(null);
+  const folio = liveFolio?.id === folioProp?.id ? liveFolio : folioProp;
   /**
    * The bill can change between the moment the screen behind this dialog was
    * loaded and the moment the split is confirmed (date change, late checkout,
@@ -118,22 +107,20 @@ export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: c
    */
   const [liveCharges, setLiveCharges] = useState<any[] | null>(null);
   useEffect(() => {
-    if (!open || !folio?.id) { setLiveCharges(null); return; }
+    if (!open || !folioProp?.id) { setLiveCharges(null); setLiveFolio(null); return; }
     let cancelled = false;
     (async () => {
-      const { data, error } = await supabase
-        .from("folio_charges")
-        .select("*")
-        .eq("folio_id", folio.id)
-        .or("is_wiped.is.null,is_wiped.eq.false")
-        .order("charged_on", { ascending: true })
-        .order("created_at", { ascending: true });
-      if (cancelled) return;
-      if (error) { reportQueryError("bill lines", error); return; }
-      setLiveCharges((data ?? []) as any[]);
+      try {
+        const fresh = await readFreshSplitSnapshot(supabase, folioProp.id);
+        if (cancelled) return;
+        setLiveCharges(fresh.charges);
+        setLiveFolio(fresh.folio);
+      } catch (error) {
+        if (!cancelled) reportQueryError("bill lines", error);
+      }
     })();
     return () => { cancelled = true; };
-  }, [open, folio?.id]);
+  }, [open, folioProp?.id]);
   const charges = (liveCharges ?? chargesProp) as typeof chargesProp;
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [splitType, setSplitType] = useState<SplitType>("same");
@@ -255,55 +242,7 @@ export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: c
    * still travel individually into the split payload. Everything else stays
    * a single row, as before.
    */
-  const units = useMemo(() => {
-    const list: { id: string; label: string; kind: string; amount: number; members: Charge[] }[] = [];
-    const groupAt = new Map<string, number>();
-    for (const c of charges) {
-      const nights = Math.round(Number(c.qty ?? 0));
-      if (c.charge_type === "room" && nights > 1) {
-        const parts = expandRoomNights([c as any]) as any[];
-        parts.forEach((p, i) => {
-          const day = String(p.charged_on ?? "").slice(0, 10);
-          list.push({
-            id: String(p.id ?? `${c.id}:n${i}`),
-            label: `${p.description}${day ? ` — ${day.split("-").reverse().join("/")}` : ` — Night ${i + 1}`}`,
-            kind: "room (night)",
-            amount: Number(p.amount ?? 0),
-            members: [{ ...(c as any), ...p, id: String(p.id ?? `${c.id}:n${i}`) } as Charge],
-          });
-        });
-        continue;
-      }
-      const ref = (c.segment_bill_ref ?? "").trim();
-      if (c.charge_type === "food" && ref) {
-        const key = `food::${ref}`;
-        const at = groupAt.get(key);
-        if (at === undefined) {
-          groupAt.set(key, list.length);
-          list.push({
-            id: `seg:${key}`,
-            label: `Food Bill ${ref}`,
-            kind: "food",
-            amount: Number(c.amount ?? 0),
-            members: [c],
-          });
-        } else {
-          const row = list[at]!;
-          row.amount = round2(row.amount + Number(c.amount ?? 0));
-          row.members.push(c);
-        }
-        continue;
-      }
-      list.push({
-        id: c.id,
-        label: c.description,
-        kind: c.charge_type,
-        amount: Number(c.amount ?? 0),
-        members: [c],
-      });
-    }
-    return list;
-  }, [charges]);
+  const units = useMemo(() => buildSplitUnits(charges), [charges]);
 
   // Default assignment: room/sundry/extra/discount → Bill 1; food → Bill 2.
   useEffect(() => {
@@ -583,7 +522,7 @@ export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: c
     if (rows.length !== children.length) {
       throw new BusinessError("The bill could not be split. Nothing was changed — please refresh and try again.");
     }
-    return rows;
+    return { rows, parentTotal: Number((data as any)?.parent_total) };
   }
 
   /**
@@ -659,8 +598,26 @@ export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: c
     });
   }
 
+  const confirmingSplitRef = useRef(false);
   async function confirmSplit() {
-    if (!folio || !booking) return;
+    if (!folio || !booking || confirmingSplitRef.current) return;
+    confirmingSplitRef.current = true;
+    setBusy(true);
+    try {
+      const fresh = await readFreshSplitSnapshot(supabase, folio.id);
+      setLiveCharges(fresh.charges);
+      setLiveFolio(fresh.folio);
+      await confirmSplitCurrent(fresh.charges, fresh.folio);
+    } catch (error) {
+      toastError(error, "Could not refresh bill before splitting. Nothing was changed");
+    } finally {
+      confirmingSplitRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function confirmSplitCurrent(charges: Charge[], folio: any) {
+    const billCharges = assignSplitCharges(charges, assign, billCount);
     // Payments already on the parent must be allocated to the child bills first.
     if (parentPayments.length > 0 && !allocConfirmedRef.current) {
       const totals = childTargets.map((c) => c.total);
@@ -675,7 +632,7 @@ export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: c
       return;
     }
     if (splitMode !== "item") {
-      return confirmShareSplit();
+      return confirmShareSplitInner(charges, folio);
     }
     const emptyIdx = billCharges.findIndex((items) => items.length === 0);
     if (emptyIdx >= 0) {
@@ -684,17 +641,8 @@ export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: c
     // Every line of the original bill must land on exactly one new bill. A
     // multi-night room charge is shown as one row per night, so a dropped
     // night would otherwise cut the bill short without any warning.
-    {
-      const originalSum = charges.reduce((s, c) => s + (Number(c.amount) || 0), 0);
-      const assignedSum = billCharges
-        .flat()
-        .reduce((s, c) => s + (Number(c.amount) || 0), 0);
-      if (Math.abs(assignedSum - originalSum) > 1) {
-        return toast.error(
-          `The new bills add up to ₹${assignedSum.toFixed(2)} but the original bill is ₹${originalSum.toFixed(2)}. Some charge lines are missing — refresh the bill and try again.`,
-        );
-      }
-    }
+    const coverageError = splitCoverageError(charges, billCharges);
+    if (coverageError) return toast.error(coverageError);
     for (let i = 0; i < billCount; i++) {
       const party = partyForBill(i);
       if (splitType === "different" && i > 0 && !party.name.trim()) {
@@ -703,7 +651,9 @@ export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: c
       if (!isValidOrEmptyGSTIN(party.gstin ?? "")) return toast.error(`Party ${i + 1}: ${GSTIN_ERROR}`);
     }
     setBusy(true);
-    const parentTotalBefore = Number(folio?.total_amount) || 0;
+    let parentTotalBefore = recomputeFolio(charges, folio.gst_mode === "cash" ? "cash" : "gst",
+      folio.discount_type && Number(folio.discount_value) > 0
+        ? { type: folio.discount_type, value: Number(folio.discount_value) } : null).total_amount;
     try {
       // Build both child bills, then hand the WHOLE split to one atomic RPC.
       const parentBillDisc: BillDiscount | null =
@@ -762,7 +712,8 @@ export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: c
         };
       });
 
-      const rows = await runAtomicSplit(children, `Split into ${billCount} bills (${splitType})`, "full");
+      const { rows, parentTotal } = await runAtomicSplit(children, `Split into ${billCount} bills (${splitType})`, "full");
+      if (Number.isFinite(parentTotal)) parentTotalBefore = parentTotal;
       const created: typeof createdBills = rows.map((r, i) => ({
         folio_id: r.folio_id,
         invoice_number: r.invoice_number,
@@ -813,12 +764,22 @@ export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: c
    * Rounding: distributeWithRemainder guarantees `sum(shares) === base` at
    * the paise level; the last party absorbs the remainder.
    */
-  async function confirmShareSplit() {
-    return confirmShareSplitInner();
-  }
-
-  async function confirmShareSplitInner() {
+  async function confirmShareSplitInner(charges: Charge[], folio: any) {
     if (!folio || !booking) return;
+    const baseCharges = splitScope === "charge"
+      ? charges.filter((c) => c.id === scopeChargeId)
+      : charges.filter((c) => c.charge_type !== "tax");
+    const baseNet = netSubtotalOf(baseCharges);
+    const baseGstRate = weightedGstRate(baseCharges);
+    const weights = parties.map((p) => Math.max(0, Number(p.share) || 0));
+    const sumInput = weights.reduce((sum, n) => sum + n, 0);
+    const target = splitMode === "percent" ? 100 : baseNet;
+    const nets = distributeWithRemainder(baseNet, weights);
+    const shareDistribution = {
+      sumInput, nets,
+      pcts: nets.map((net) => baseNet > 0 ? net / baseNet * 100 : 0),
+      valid: baseNet > 0 && Math.abs(sumInput - target) < (splitMode === "percent" ? 0.01 : 0.5),
+    };
     if (parties.length < 2) return toast.error("Add at least two parties");
     if (parties.some((p) => !p.name.trim())) return toast.error("Every party needs a name");
     const badIdx = parties.findIndex((p) => !isValidOrEmptyGSTIN(p.gstin ?? ""));
@@ -833,7 +794,9 @@ export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: c
     }
 
     setBusy(true);
-    const parentTotalBefore = Number(folio?.total_amount) || 0;
+    let parentTotalBefore = recomputeFolio(charges, folio.gst_mode === "cash" ? "cash" : "gst",
+      folio.discount_type && Number(folio.discount_value) > 0
+        ? { type: folio.discount_type, value: Number(folio.discount_value) } : null).total_amount;
     try {
       const scopeLabel = splitScope === "charge"
         ? (baseCharges[0]?.description ?? "charge")
@@ -878,10 +841,11 @@ export function SplitBillDialog({ open, onOpenChange, folio, booking, charges: c
         };
       });
 
-      const rows = await runAtomicSplit(
+      const { rows, parentTotal } = await runAtomicSplit(
         children,
         `Split by ${splitMode} into ${parties.length} bills (${splitScope})`,
       );
+      if (Number.isFinite(parentTotal)) parentTotalBefore = parentTotal;
       const created: typeof createdBills = rows.map((r, i) => ({
         folio_id: r.folio_id,
         invoice_number: r.invoice_number,

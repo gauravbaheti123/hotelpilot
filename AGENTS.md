@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Tests
+- Keep client-side billing and printing regressions in `src/test` with Vitest; cap workers at two to protect preview memory.

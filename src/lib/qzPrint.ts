@@ -110,10 +110,13 @@ function configureSecurity(): boolean {
 }
 
 export function isQZConnected(): boolean {
-  try { return qz.websocket.isActive(); } catch { return false; }
+  try { return !connectingPromise && lastConnectedWithSecurity && qz.websocket.isActive(); } catch { return false; }
 }
 
 export async function connectQZ(): Promise<QZStatus> {
+  // isActive() also reports CONNECTING. All callers must join the handshake
+  // before inspecting that flag or replacing an older unsigned connection.
+  if (connectingPromise) return connectingPromise;
   console.log(`[qz] connectQZ start — ${qzSecurityState()}, active=${isQZConnected()}`);
   const configured = configureSecurity();
   if (!configured) {
@@ -122,22 +125,19 @@ export async function connectQZ(): Promise<QZStatus> {
     return s;
   }
   if (isQZConnected()) {
-    if (!lastConnectedWithSecurity) {
-      // A websocket can survive a dev hot update or an older unsigned connect
-      // in the same tab. Certificate/signature promises are only used during
-      // connection setup, so an already-open unsigned socket must be replaced.
-      console.warn("[qz] active websocket predates signed setup; reconnecting with certificate/signature promises");
-      try { await qz.websocket.disconnect(); } catch { /* ignore */ }
-    } else {
     const s = { connected: true };
     setStatus(s);
     return s;
-    }
   }
-  if (connectingPromise) return connectingPromise;
   console.log(`[qz] before qz.websocket.connect — ${qzSecurityState()}`);
   connectingPromise = (async () => {
     try {
+      if (qz.websocket.isActive() && !lastConnectedWithSecurity) {
+        // A socket from an older unsigned setup must be replaced. This runs
+        // inside the shared attempt, so concurrent callers cannot replace it.
+        console.warn("[qz] active websocket predates signed setup; reconnecting with certificate/signature promises");
+        try { await qz.websocket.disconnect(); } catch { /* ignore */ }
+      }
       await qz.websocket.connect({ retries: 0, delay: 0 });
       lastConnectedWithSecurity = true;
       const s = { connected: true };
@@ -251,18 +251,23 @@ export async function printToPrinter(
   paperSize: QZPaperSize,
   options?: { thermalMarginMode?: ThermalMarginMode },
 ): Promise<void> {
-  if (!isQZConnected()) {
-    const status = await connectQZ();
-    if (!status.connected) {
-      throw new Error(
-        `QZ Tray not connected (target: "${printerName}"): ${status.error ?? "unknown error"}`,
-      );
-    }
+  const status = await connectQZ();
+  if (!status.connected) {
+    throw new Error(
+      `QZ Tray not connected (target: "${printerName}"): ${status.error ?? "unknown error"}`,
+    );
   }
   let found: any;
   try {
     found = await qz.printers.find(printerName);
   } catch (err: any) {
+    const detail = String(err?.message ?? err);
+    if (!isQZConnected() || /sendData|websocket|connection|not connected|socket/i.test(detail)) {
+      throw new Error(`QZ Tray connection failed (target: "${printerName}"): ${detail}`);
+    }
+    if (!/printer.*(?:not found|cannot be found|unable to find)|(?:cannot|unable to) find.*printer|no printers?/i.test(detail)) {
+      throw new Error(`QZ Tray printer lookup failed (target: "${printerName}"): ${detail}`);
+    }
     throw new Error(
       `Printer "${printerName}" not found via QZ Tray. Check the Windows printer name matches exactly (case-sensitive). (${err?.message ?? err})`,
     );
@@ -351,10 +356,5 @@ export async function printToPrinter(
 
 /** Poll connection state; used by the header indicator. */
 export async function refreshQZStatus(): Promise<QZStatus> {
-  if (isQZConnected()) {
-    const s = { connected: true };
-    setStatus(s);
-    return s;
-  }
   return connectQZ();
 }
