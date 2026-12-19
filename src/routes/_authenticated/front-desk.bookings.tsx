@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { fetchBanquetScope, isBanquetRecord } from "@/lib/banquetScope";
+import { fetchBookingPage } from "@/lib/bookingList";
+import { ListPagination } from "@/components/ListPagination";
+import { LIST_PAGE_SIZE } from "@/lib/listPage";
 import { AppShell } from "@/components/AppShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -32,7 +34,11 @@ import { useRegisterRefresh } from "@/components/PullToRefresh";
 import { istDateISO } from "@/lib/date";
 import { toastError } from "@/lib/errorMessage";
 export const Route = createFileRoute("/_authenticated/front-desk/bookings")({
-  head: () => ({ meta: [{ title: "Bookings — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "Bookings — HotelPilot" }, { name: "description", content: "Search and browse all hotel bookings." }, { property: "og:title", content: "Bookings — HotelPilot" }, { property: "og:description", content: "Search and browse all hotel bookings." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  validateSearch: (s: Record<string, unknown>): { q?: string; status?: string; page?: number } => ({
+    q: typeof s["q"] === "string" ? s["q"] : "", status: typeof s["status"] === "string" ? s["status"] : "all",
+    page: Number.isFinite(Number(s["page"])) ? Math.max(1, Math.floor(Number(s["page"]))) : 1,
+  }),
   component: () => (<RequirePermission module="bookings"><BookingsPage /></RequirePermission>),
 });
 
@@ -49,120 +55,41 @@ interface BookingRow {
   guests: { name: string; mobile: string | null } | null;
 }
 
-const BOOKING_SELECT =
-  "id,booking_number,status,check_in,check_out,adults,children,total_amount,balance_amount,guests(name,mobile)";
-
-function applyStatus(q: any, status: string) {
-  return status !== "all" ? q.eq("status", status as any) : q;
-}
-
-async function fetchBanquetFiltered(
-  propertyId: string,
-  rows: any[],
-): Promise<BookingRow[]> {
-  const scope = await fetchBanquetScope(propertyId);
-  return rows.filter(
-    (b) => !isBanquetRecord(scope, { booking_id: b.id }),
-  ) as unknown as BookingRow[];
-}
-
 function BookingsPage() {
   const { current, loading: propLoading } = useCurrentProperty();
   const [rows, setRows] = useState<BookingRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState<string>("all");
-  const [search, setSearch] = useState("");
-
-  // Debounced search term so server-side search only fires once typing pauses.
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const state = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const page = state.page ?? 1;
+  const status = ["reserved","checked_in","checked_out","cancelled","no_show"].includes(state.status ?? "") ? state.status! : "all";
+  const debouncedSearch = state.q ?? "";
+  const [search, setSearch] = useState(debouncedSearch);
+  const [total, setTotal] = useState(0);
+  const [totals, setTotals] = useState({ billed: 0, paid: 0, balance: 0 });
+  const [failed, setFailed] = useState(false);
+  const version = useRef(0);
+  const setStatus = (value: string) => { void navigate({ search: (prev) => ({ ...prev, status: value, page: 1 }) }); };
+  useEffect(() => { setSearch(state.q ?? ""); }, [state.q]);
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => setDebouncedSearch(search.trim()), 350);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [search]);
-
+    if (search === debouncedSearch) return;
+    const timer = setTimeout(() => { void navigate({ search: (prev) => ({ ...prev, q: search.trim(), page: 1 }) }); },350);
+    return () => clearTimeout(timer);
+  }, [search, debouncedSearch, navigate]);
   async function load() {
+    const request = ++version.current;
     if (!current) return;
-    setLoading(true);
-    const term = debouncedSearch;
+    setLoading(true); setFailed(false); setRows([]);
     try {
-      if (term) {
-        // Active search: no date/created_at window — find the booking anywhere
-        // in the property's history. Match by booking number OR by guest
-        // name/mobile (resolved through the guests table), then union client-side.
-        const byNumber = applyStatus(
-          supabase
-            .from("bookings")
-            .select(BOOKING_SELECT)
-            .eq("property_id", current.id)
-            .ilike("booking_number", `%${term}%`)
-            .order("created_at", { ascending: false })
-            .limit(200),
-          status,
-        );
-
-        // Guest name/mobile matches: resolve guest ids, then fetch their bookings.
-        const { data: guestRows } = await supabase
-          .from("guests")
-          .select("id")
-          .or(`name.ilike.%${term}%,mobile.ilike.%${term}%`)
-          .limit(200);
-        const guestIds = (guestRows ?? []).map((g: any) => g.id);
-
-        const { data: numData, error: numErr } = await byNumber;
-        if (numErr) toastError(numErr);
-
-        let nameData: any[] = [];
-        if (guestIds.length) {
-          const { data, error } = await applyStatus(
-            supabase
-              .from("bookings")
-              .select(BOOKING_SELECT)
-              .eq("property_id", current.id)
-              .in("guest_id", guestIds)
-              .order("created_at", { ascending: false })
-              .limit(200),
-            status,
-          );
-          if (error) toastError(error);
-          nameData = (data ?? []) as any[];
-        }
-
-        const seen = new Set<string>();
-        const merged = [...(numData ?? []), ...nameData].filter((b: any) => {
-          if (seen.has(b.id)) return false;
-          seen.add(b.id);
-          return true;
-        }) as any[];
-
-        setRows(await fetchBanquetFiltered(current.id, merged));
-      } else {
-        // Browse view (no search text): keep the capped recent-window fetch.
-        const q = applyStatus(
-          supabase
-            .from("bookings")
-            .select(BOOKING_SELECT)
-            .eq("property_id", current.id)
-            .order("created_at", { ascending: false })
-            .limit(200),
-          status,
-        );
-        const { data, error } = await q;
-        if (error) toastError(error);
-        setRows(await fetchBanquetFiltered(current.id, (data ?? []) as any[]));
-      }
-    } finally {
-      setLoading(false);
-    }
+      const result = await fetchBookingPage<BookingRow>(current.id,false,debouncedSearch,status,page);
+      if (request !== version.current) return;
+      const last = Math.max(1,Math.ceil(result.total / LIST_PAGE_SIZE));
+      if (page > last) { void navigate({ search: (prev) => ({ ...prev, page: last }) }); return; }
+      setRows(result.rows); setTotal(result.total); setTotals(result.totals);
+    } catch (error) { if (request === version.current) { setFailed(true); setTotal(0); setTotals({ billed: 0, paid: 0, balance: 0 }); toastError(error); } }
+    finally { if (request === version.current) setLoading(false); }
   }
-
-  useEffect(() => {
-    if (current) load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.id, status, debouncedSearch]);
+  useEffect(() => { void load(); return () => { version.current++; }; }, [current?.id,status,debouncedSearch,page]);
 
   // Pull-to-refresh (native shell only).
   useRegisterRefresh(load);
@@ -175,7 +102,7 @@ function BookingsPage() {
       <div className="max-w-7xl space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <Input
-            placeholder="Search by booking #, guest name, mobile…"
+            placeholder="Search by booking #, guest, mobile, company, GSTIN…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="max-w-sm"
@@ -197,11 +124,12 @@ function BookingsPage() {
           </Button>
         </div>
 
+        <div className="flex flex-wrap gap-4 text-sm" aria-label="Full filtered booking totals"><span>Total ₹{Number(totals.billed).toLocaleString("en-IN")}</span><span>Advance ₹{Number(totals.paid).toLocaleString("en-IN")}</span><span>Balance ₹{Number(totals.balance).toLocaleString("en-IN")}</span></div>
         <Card>
           <CardContent className="pt-6">
             {loading ? (
               <p className="text-sm text-muted-foreground">Loading…</p>
-            ) : rows.length === 0 ? (
+            ) : failed ? (<p role="alert">Unable to load bookings. <Button onClick={load} variant="outline">Retry</Button></p>) : rows.length === 0 ? (
               <p className="text-sm text-muted-foreground">No bookings.</p>
             ) : (
               <Table>
@@ -262,6 +190,7 @@ function BookingsPage() {
             )}
           </CardContent>
         </Card>
+        <ListPagination page={page} total={total} loading={loading} noun="bookings" onPageChange={(value) => { void navigate({ search: (prev) => ({ ...prev,page: value }) }); }} />
       </div>
     </AppShell>
   );

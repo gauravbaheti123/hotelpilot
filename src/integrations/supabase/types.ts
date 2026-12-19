@@ -6748,6 +6748,30 @@ export type Database = {
         }
         Returns: boolean
       }
+      hp_booking_list_page: {
+        Args: {
+          _events?: boolean
+          _page?: number
+          _property_id: string
+          _q?: string
+          _status?: string
+        }
+        Returns: Json
+      }
+      hp_invoice_list_page: {
+        Args: {
+          _audit?: boolean
+          _from?: string
+          _page?: number
+          _payment_mode?: string
+          _property_id: string
+          _q?: string
+          _segment?: string
+          _status?: string
+          _to?: string
+        }
+        Returns: Json
+      }
       in_grace_window: { Args: { _ts: string }; Returns: boolean }
       is_conforming_bill_number: {
         Args: { _prefix: string; _value: string }

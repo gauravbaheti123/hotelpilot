@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { profileQueryOptions } from "@/lib/profileQuery";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ReactNode, Suspense, useEffect, useState } from "react";
 import { Logo } from "./Logo";
@@ -336,24 +338,10 @@ function AppShellInner({
   const [profileOpen, setProfileOpen] = useState(false);
   const [qzMounted, setQzMounted] = useState(false);
   useEffect(() => { setQzMounted(true); }, []);
-  const [displayName, setDisplayName] = useState<string>("");
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!user?.id) return;
-    let mounted = true;
-    (async () => {
-      const { data, error: __qe1 } = await supabase
-        .from("profiles")
-        .select("name, photo_url")
-        .eq("id", user.id)
-        .maybeSingle();
-      if (__qe1) reportQueryError("profiles", __qe1);
-      if (!mounted) return;
-      setDisplayName((data as any)?.name ?? "");
-      setPhotoUrl((data as any)?.photo_url ?? null);
-    })();
-    return () => { mounted = false; };
-  }, [user?.id, profileOpen]);
+  const profile = useQuery({ ...profileQueryOptions(user?.id ?? ""), enabled: !!user?.id });
+  const displayName = profile.data?.name ?? "";
+  const photoUrl = profile.data?.photo_url ?? null;
+  useEffect(() => { if (profile.error) reportQueryError("profiles", profile.error); }, [profile.error]);
 
   const shownName = displayName?.trim() || (user?.email?.split("@")[0] ?? "");
   const initials = (shownName || "?")

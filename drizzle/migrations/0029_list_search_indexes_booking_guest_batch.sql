@@ -1,0 +1,9 @@
+CREATE INDEX IF NOT EXISTS hp_bookings_booking_number_search ON public.bookings USING gin (booking_number extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_bookings_banquet_number_search ON public.bookings USING gin (banquet_number extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_bookings_host_name_search ON public.bookings USING gin (host_name extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_bookings_host_mobile_search ON public.bookings USING gin (host_mobile extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_guests_name_search ON public.guests USING gin (name extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_guests_mobile_search ON public.guests USING gin (mobile extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_guests_email_search ON public.guests USING gin (email extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_guests_company_search ON public.guests USING gin (company extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_guests_gst_number_search ON public.guests USING gin (gst_number extensions.gin_trgm_ops);

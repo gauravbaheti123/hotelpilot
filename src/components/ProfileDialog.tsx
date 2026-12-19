@@ -1,3 +1,5 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { profileQueryOptions } from "@/lib/profileQuery";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,8 @@ export function ProfileDialog({
   userId: string;
   email: string | null;
 }) {
+  const queryClient = useQueryClient();
+  const profile = useQuery({ ...profileQueryOptions(userId), enabled: open && !!userId });
   const [name, setName] = useState("");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [password, setPassword] = useState("");
@@ -29,19 +33,9 @@ export function ProfileDialog({
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!open) return;
-    (async () => {
-      const { data, error: __qe1 } = await supabase
-        .from("profiles")
-        .select("name, photo_url")
-        .eq("id", userId)
-        .maybeSingle();
-      if (__qe1) reportQueryError("profiles", __qe1);
-      setName((data as any)?.name ?? "");
-      setPhotoUrl((data as any)?.photo_url ?? null);
-      setPassword("");
-    })();
-  }, [open, userId]);
+    if (!open || !profile.data) return;
+    setName(profile.data.name ?? ""); setPhotoUrl(profile.data.photo_url ?? null); setPassword("");
+  }, [open, profile.data]);
 
   async function handlePhoto(file: File) {
     if (file.size > 2 * 1024 * 1024) {
@@ -61,6 +55,7 @@ export function ProfileDialog({
         .update({ name: name.trim() || null, photo_url: photoUrl })
         .eq("id", userId);
       if (pErr) throw pErr;
+      await queryClient.invalidateQueries({ queryKey: profileQueryOptions(userId).queryKey });
       if (password) {
         if (password.length < 8) throw new Error("Password must be at least 8 characters");
         const { error: aErr } = await supabase.auth.updateUser({ password });

@@ -1,6 +1,6 @@
 # Platform speed audit — findings only
 
-No Task 2 recommendations were implemented. Task 1 is partially completed: Guests, Housekeeping tasks and Activity Log were changed; invoice-query/index proposals await approval. No hotel records or financial functions were changed.
+This is the original evidence audit. Approved follow-up work is now complete for invoice/Food/Laundry paging, activity indexes and profile-read caching, plus Bookings/Events. See list-pagination.md for the applied/skipped index inventory, checks and timings. Reports, dashboard refresh and QZ retries remain unchanged. Historical findings below are retained as the before-state evidence, not the current implementation status.
 
 ## Evidence and limitations
 

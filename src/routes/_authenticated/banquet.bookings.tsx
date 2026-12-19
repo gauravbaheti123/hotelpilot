@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,14 +19,20 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePermissions } from "@/hooks/use-permissions";
 import { toast } from "sonner";
 import { logActivity, userDisplayName } from "@/lib/activityLog";
-import { listEventBookings, deleteEventBooking, type EventRow } from "@/lib/banquetEvent";
+import { deleteEventBooking, type EventRow } from "@/lib/banquetEvent";
 
+import { fetchBookingPage } from "@/lib/bookingList";
+import { ListPagination } from "@/components/ListPagination";
+import { LIST_PAGE_SIZE } from "@/lib/listPage";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useRegisterRefresh } from "@/components/PullToRefresh";
 import { reportQueryError } from "@/lib/queryError";
 import { toastError } from "@/lib/errorMessage";
 export const Route = createFileRoute("/_authenticated/banquet/bookings")({
-  head: () => ({ meta: [{ title: "Banquet Events — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "Banquet Events — HotelPilot" }, { name: "description", content: "Search HotelPilot events and banquet bookings." }, { property: "og:title", content: "Banquet Events — HotelPilot" }, { property: "og:description", content: "Search events and banquet bookings." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  validateSearch: (s: Record<string,unknown>): { q?: string; page?: number } => ({
+    q: typeof s["q"] === "string" ? s["q"] : "", page: Number.isFinite(Number(s["page"])) ? Math.max(1,Math.floor(Number(s["page"]))) : 1,
+  }),
   component: () => (<RequirePermission module="banquet"><BanquetBookingsPage /></RequirePermission>),
 });
 
@@ -38,45 +44,44 @@ function BanquetBookingsPage() {
   const { can } = usePermissions();
   const isOwner = can("banquet", "delete");
   const [rows, setRows] = useState<Row[]>([]);
-  const [q, setQ] = useState("");
+  const state = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const page = state.page ?? 1;
+  const term = state.q ?? "";
+  const [q, setQ] = useState(term);
+  const [total, setTotal] = useState(0);
+  const [totals, setTotals] = useState({ billed: 0, paid: 0, balance: 0 });
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const version = useRef(0);
+  useEffect(() => { setQ(state.q ?? ""); }, [state.q]);
+  useEffect(() => {
+    if (q === term) return;
+    const timer = setTimeout(() => { void navigate({ search: (prev) => ({ ...prev,q: q.trim(),page: 1 }) }); },350);
+    return () => clearTimeout(timer);
+  }, [q,term,navigate]);
   const [delTarget, setDelTarget] = useState<Row | null>(null);
   const [delStep, setDelStep] = useState<1 | 2>(1);
   const [pwd, setPwd] = useState("");
   const [busy, setBusy] = useState(false);
   const [impact, setImpact] = useState<Record<string, number> | null>(null);
 
-  const load = () => {
+  const load = async () => {
+    const request = ++version.current;
     if (!propertyId) return;
-    (async () => {
-      try {
-        setRows(await listEventBookings(propertyId, { limit: 200 }));
-      } catch (e: any) {
-        toastError(e, "Failed to load events");
-      }
-    })();
-  };
-  useEffect(load, [propertyId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  /**
-   * Pull-to-refresh (native shell only). `load` fires and forgets, so the
-   * gesture awaits the fetch directly to keep the spinner honest.
-   */
-  useRegisterRefresh(async () => {
-    if (!propertyId) return;
+    setLoading(true); setFailed(false); setRows([]);
     try {
-      setRows(await listEventBookings(propertyId, { limit: 200 }));
-    } catch (e: any) {
-      toastError(e, "Failed to load events");
-    }
-  });
-
+      const result = await fetchBookingPage<Row>(propertyId,true,term,"",page);
+      if (request !== version.current) return;
+      const last = Math.max(1,Math.ceil(result.total / LIST_PAGE_SIZE));
+      if (page > last) { void navigate({ search: (prev) => ({ ...prev,page: last }) }); return; }
+      setRows(result.rows); setTotal(result.total); setTotals(result.totals);
+    } catch (error) { if (request === version.current) { setFailed(true); setTotal(0); setTotals({ billed: 0, paid: 0, balance: 0 }); toastError(error,"Failed to load events"); } }
+    finally { if (request === version.current) setLoading(false); }
+  };
+  useEffect(() => { void load(); return () => { version.current++; }; }, [propertyId,term,page]);
+  useRegisterRefresh(load);
   if (!propertyId) return <AppShell title="Banquet Events"><EmptyPropertyState /></AppShell>;
-
-  const filtered = rows.filter((r) =>
-    !q ||
-    eventRefShort(r.banquet_number, r.booking_number).toLowerCase().includes(q.toLowerCase()) ||
-    ((r.host_name ?? r.guest_name) ?? "").toLowerCase().includes(q.toLowerCase()) ||
-    (r.hall_name ?? "").toLowerCase().includes(q.toLowerCase()));
 
   /** Load counts of records that will be removed / detached by the delete. */
   async function openDelete(r: Row) {
@@ -171,14 +176,17 @@ function BanquetBookingsPage() {
   return (
     <AppShell title="Banquet Events">
       <div className="flex items-center gap-2 mb-4">
-        <Input placeholder="Search event / hall / guest…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" />
+        <Input placeholder="Search event / hall / guest / mobile / company / GSTIN…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" />
         <div className="flex-1" />
         <Link to="/banquet/new"><Button size="sm"><PlusCircle className="h-4 w-4 mr-1" /> New event</Button></Link>
       </div>
+      <div className="flex flex-wrap gap-4 text-sm mb-3" aria-label="Full filtered event totals"><span>Total ₹{Number(totals.billed).toLocaleString("en-IN")}</span><span>Advance ₹{Number(totals.paid).toLocaleString("en-IN")}</span><span>Balance ₹{Number(totals.balance).toLocaleString("en-IN")}</span></div>
+      {loading && <p role="status">Loading events…</p>}
+      {failed && <p role="alert">Unable to load events. <Button onClick={load} variant="outline">Retry</Button></p>}
       <Card>
         <CardContent className="p-0 divide-y">
-          {filtered.length === 0 && <p className="p-4 text-sm text-muted-foreground">No events.</p>}
-          {filtered.map((r) => (
+          {!loading && !failed && rows.length === 0 && <p className="p-4 text-sm text-muted-foreground">No events.</p>}
+          {rows.map((r) => (
             <div key={r.booking_id} className="flex items-center gap-3 px-4 py-3 hover:bg-accent">
               <Link to="/banquet/event/$id" params={{ id: r.booking_id }} className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
@@ -204,6 +212,8 @@ function BanquetBookingsPage() {
           ))}
         </CardContent>
       </Card>
+
+      <ListPagination page={page} total={total} loading={loading} noun="events" onPageChange={(value) => { void navigate({ search: (prev) => ({ ...prev,page: value }) }); }} />
 
       <Dialog open={!!delTarget} onOpenChange={(o) => !o && setDelTarget(null)}>
         <DialogContent>

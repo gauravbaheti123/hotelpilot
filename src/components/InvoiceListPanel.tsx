@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,11 +9,13 @@ import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchBanquetScope, isBanquetRecord } from "@/lib/banquetScope";
+import { fetchInvoicePage, collectInvoicePages } from "@/lib/invoiceList";
+import { ListPagination } from "@/components/ListPagination";
+import { LIST_PAGE_SIZE, readListPage } from "@/lib/listPage";
 import { useCurrentProperty } from "@/hooks/use-property";
 import { EmptyPropertyState } from "@/components/EmptyPropertyState";
 import { FOLIO_STATUS_TONE, inr } from "@/lib/billing";
-import { billNo, hasBillNumber, segmentBillNo } from "@/lib/billNumber";
+import { billNo, segmentBillNo } from "@/lib/billNumber";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermissions } from "@/hooks/use-permissions";
 import { logActivity, userDisplayName } from "@/lib/activityLog";
@@ -62,32 +64,16 @@ export interface InvoiceListPanelProps {
    * Dashboard's own reload.
    */
   pullToRefresh?: boolean;
+  page?: number;
+  status?: string;
+  from?: string;
+  to?: string;
+  paymentMode?: string;
+  audit?: boolean;
+  onListChange?: (changes: { seg?: "lodge" | "food" | "laundry"; bill?: string; page?: number; status?: string; from?: string; to?: string; paymentMode?: string; audit?: boolean }) => void;
 }
 
-/**
- * Trailing numeric sequence of a bill/invoice number, e.g. "BRIJ-0123" → 123
- * or "BRIJ-F-0456" → 456. 0 when the string carries no trailing digits
- * (provisional / un-numbered bills), so those sink below real invoices.
- */
-function billNumericSeq(n?: string | null): number {
-  const m = (n ?? "").match(/(\d+)\s*$/);
-  return m ? parseInt(m[1], 10) : 0;
-}
-
-/**
- * Sort invoices by invoice number alone — newest (highest) number first.
- * No date, status or activity ordering. Used for both Lodge (invoice_number)
- * and Food/Laundry (bill_number) lists.
- */
-function sortByBillNumberDesc<T extends {
-  invoice_number?: string | null; bill_number?: string | null;
-}>(list: T[]): T[] {
-  return [...list].sort(
-    (a, b) => billNumericSeq(b.invoice_number ?? b.bill_number) - billNumericSeq(a.invoice_number ?? a.bill_number),
-  );
-}
-
-export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh }: InvoiceListPanelProps) {
+export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh, page: pageParam, status: statusParam, from: fromParam, to: toParam, paymentMode: paymentModeParam, audit: auditParam, onListChange }: InvoiceListPanelProps) {
   // Room number(s) for a folio's booking — comma-joined, "—" when unassigned.
   const roomLabel = (r: Row) => {
     const nums = (r.bookings?.booking_rooms ?? [])
@@ -112,7 +98,8 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
 
   const [rows, setRows] = useState<Row[]>([]);
   const [q, setQ] = useState("");
-  const [segTab, setSegTab] = useState<"lodge" | "food" | "laundry">("lodge");
+  const [localSegment, setSegTab] = useState<"lodge" | "food" | "laundry">("lodge");
+  const segTab = segParam ?? localSegment;
   const [segRows, setSegRows] = useState<Array<{
     id: string; bill_number: string; segment: string; status: string;
     total_amount: number; paid_amount: number;
@@ -124,7 +111,29 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
     is_complimentary?: boolean | null;
     complimentary_reason?: string | null;
   }>>([]);
-  const [audit, setAudit] = useState(false);
+  const [localAudit, setLocalAudit] = useState(false);
+  const audit = auditParam ?? localAudit;
+  const [localPage, setLocalPage] = useState(1);
+  const page = pageParam ?? localPage;
+  const [total, setTotal] = useState(0);
+  const [totals, setTotals] = useState({ billed: 0, paid: 0, balance: 0 });
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [localQuery, setLocalQuery] = useState(billParam ?? "");
+  const query = billParam ?? localQuery;
+  const requestVersion = useRef(0);
+  const setPage = (value: number) => { if (onListChange) onListChange({ page: value }); else setLocalPage(value); };
+  const setAudit = (value: boolean) => { if (onListChange) onListChange({ audit: value, page: 1 }); else { setLocalAudit(value); setLocalPage(1); } };
+  const filters = { propertyId: propertyId ?? "", segment: segTab, q: query, status: statusParam, from: fromParam, to: toParam, paymentMode: paymentModeParam, audit: audit && canViewAudit };
+  useEffect(() => { setQ(billParam ?? ""); }, [billParam]);
+  useEffect(() => {
+    if (q === query) return;
+    const timer = setTimeout(() => {
+      if (onListChange) onListChange({ bill: q.trim(), page: 1 });
+      else { setLocalQuery(q.trim()); setLocalPage(1); }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [q, query, onListChange]);
   const [delTarget, setDelTarget] = useState<Row | null>(null);
   const [delReason, setDelReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -187,101 +196,28 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
     details: Record<string, unknown> | null;
   }>>([]);
 
-  /** Awaitable loader — pull-to-refresh needs to know when the fetch ends. */
+  /** Fetch only the requested 50 rows; summaries cover every matching record. */
   const runLoad = async () => {
-    if (!propertyId) return;
-      // Paged fetch — a fixed cap silently hid older invoices once the
-      // property grew past it (settled bills that haven't been touched since
-      // fall to the bottom of the updated_at sort). Page until exhausted so
-      // search and browsing always see the complete list.
-      const PAGE = 1000;
-      const all: any[] = [];
-      let error: unknown = null;
-      for (let from = 0; ; from += PAGE) {
-        let qb = supabase.from("folios")
-          .select("id,invoice_number,gst_mode,status,total_amount,paid_amount,balance_amount,created_at,updated_at,settled_at,booking_id,is_deleted,deleted_at,deleted_by,bookings(booking_number,source,guests(name),booking_rooms!booking_rooms_booking_id_fkey(actual_check_out,rooms!booking_rooms_room_id_fkey(room_number)))" as any)
-          .eq("property_id", propertyId);
-        if (!audit) qb = qb.eq("is_deleted" as any, false);
-        const page = await qb
-          // Most recently active first — updated_at bumps on settle, reopen and
-          // every charge/edit (folios has a set_updated_at trigger).
-          .order("updated_at" as any, { ascending: false, nullsFirst: false })
-          .order("settled_at" as any, { ascending: false, nullsFirst: false })
-          .order("created_at", { ascending: false })
-          .range(from, from + PAGE - 1);
-        if (page.error) { error = page.error; break; }
-        const chunk = (page.data ?? []) as any[];
-        all.push(...chunk);
-        if (chunk.length < PAGE) break;
-      }
-      const data = all;
-
-      // Surface PostgREST failures instead of silently rendering "No invoices."
-      if (error) {
-        console.error("[invoices] load failed", error);
-        toastError(error, "Failed to load invoices");
-        setRows([]);
-        return;
-      }
-      // Banquet event-block folios stay visible for 48h after the event ends,
-      // then move to the Owner-only Banquet Billing report.
-      const scope = await fetchBanquetScope(propertyId);
-      const visible = ((data ?? []) as any[]).filter(
-        (f) =>
-          // An unnumbered folio is a running bill, not an invoice yet.
-          hasBillNumber(f.invoice_number) &&
-          // 'open' folios are running tabs, EXCEPT ones that already carry a
-          // real issued number — those were settled and later reopened via
-          // checkout-undo, and must stay findable (tagged REOPENED).
-          !isBanquetRecord(scope, { booking_id: f.booking_id, folio_id: f.id }),
-      );
-      setRows(visible as unknown as Row[]);
+    const version = ++requestVersion.current;
+    if (!propertyId) { setRows([]); setSegRows([]); setLoading(false); return; }
+    setLoading(true); setLoadError(false); setRows([]); setSegRows([]);
+    try {
+      const result = await fetchInvoicePage<Row>(filters, page);
+      if (version !== requestVersion.current) return;
+      const lastPage = Math.max(1, Math.ceil(result.total / LIST_PAGE_SIZE));
+      if (page > lastPage) { setPage(lastPage); return; }
+      setTotal(Number(result.total)); setTotals(result.totals);
+      if (segTab === "lodge") setRows(result.rows);
+      else setSegRows(result.rows as unknown as typeof segRows);
+    } catch (error) {
+      if (version !== requestVersion.current) return;
+      setLoadError(true); setTotal(0); setTotals({ billed: 0, paid: 0, balance: 0 });
+      toastError(error, "Failed to load invoices");
+    } finally { if (version === requestVersion.current) setLoading(false); }
   };
   const load = () => { void runLoad(); };
-  useEffect(load, [propertyId, audit]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Pull-to-refresh (native shell only). Opt-in via prop so the copy embedded
-  // in the Dashboard doesn't steal registration from the Dashboard's own
-  // reload.
+  useEffect(() => { void runLoad(); return () => { requestVersion.current++; }; }, [propertyId, segTab, query, audit, page, statusParam, fromParam, toParam, paymentModeParam, segRefresh, canViewAudit]);
   useRegisterRefresh(pullToRefresh ? runLoad : null);
-
-  // Deep-link support: /billing/invoices?seg=food&bill=FB-0007 lands on the
-  // right tab with the bill pre-filtered (used by the dashboard action menu).
-  useEffect(() => {
-    if (segParam) setSegTab(segParam);
-    if (billParam) setQ(billParam);
-  }, [segParam, billParam]);
-
-  // Segment bills (Food / Laundry) — loaded when the corresponding tab is active.
-  useEffect(() => {
-    if (!propertyId || segTab === "lodge") { setSegRows([]); return; }
-    let cancelled = false;
-    (async () => {
-      // Paged, same reason as the lodge list above — never cap silently.
-      const PAGE = 1000;
-      const all: any[] = [];
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await supabase
-          .from("segment_bills" as any)
-          .select("id,bill_number,segment,status,total_amount,paid_amount,is_walkin,guest_name,room_id,folio_id,booking_id,created_at,updated_at,settled_at,is_complimentary,complimentary_reason")
-          .eq("property_id", propertyId)
-          .eq("segment", segTab)
-          .order("updated_at" as any, { ascending: false, nullsFirst: false })
-          .order("settled_at" as any, { ascending: false, nullsFirst: false })
-          .order("created_at", { ascending: false })
-          .range(from, from + PAGE - 1);
-        if (cancelled) return;
-        if (error) { toastError(error); return; }
-        const chunk = (data ?? []) as any[];
-        all.push(...chunk);
-        if (chunk.length < PAGE) break;
-      }
-      if (cancelled) return;
-      setSegRows(all as any);
-    })();
-
-    return () => { cancelled = true; };
-  }, [propertyId, segTab, segRefresh]);
 
   useEffect(() => {
     if (!propertyId || !audit) { setAuditRows([]); return; }
@@ -299,11 +235,6 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
   }, [propertyId, audit, busy]);
 
   if (!propertyId) return <EmptyPropertyState />;
-
-  const filtered = rows.filter((r) =>
-    !q || billNo(r.invoice_number).toLowerCase().includes(q.toLowerCase()) ||
-    (r.bookings?.booking_number ?? "").toLowerCase().includes(q.toLowerCase()) ||
-    (r.bookings?.guests?.name ?? "").toLowerCase().includes(q.toLowerCase()));
 
   async function confirmDelete() {
     if (!delTarget) return;
@@ -461,8 +392,17 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
   }
 
   async function exportAudit() {
+    try {
+    const allRows = await collectInvoicePages<Row>((p) => fetchInvoicePage<Row>({ ...filters, segment: "lodge" }, p));
+    const allAudit = await collectInvoicePages<(typeof auditRows)[number]>(async (p) => {
+      const result = await readListPage<(typeof auditRows)[number]>(p, (from, to) => supabase.from("activity_log")
+        .select("id,created_at,user_name,action_type,reference_label,details", { count: "exact" })
+        .eq("property_id", propertyId!).in("action_type", ["BILL_DELETED", "BILL_NUMBER_EDITED"])
+        .order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, to) as any);
+      return { ...result, totals: { billed: 0, paid: 0, balance: 0 } };
+    });
     const XLSX = await import("xlsx");
-    const data = filtered.map((r) => ({
+    const data = allRows.map((r) => ({
       Invoice: billNo(r.invoice_number),
       Booking: r.bookings?.booking_number ?? "",
       Guest: r.bookings?.guests?.name ?? "",
@@ -477,7 +417,7 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Invoices");
-    const auditData = auditRows.map((a) => ({
+    const auditData = allAudit.map((a) => ({
       When: new Date(a.created_at).toLocaleString("en-IN"),
       Action: a.action_type,
       By: a.user_name ?? "",
@@ -489,6 +429,7 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
     const ws2 = XLSX.utils.json_to_sheet(auditData);
     XLSX.utils.book_append_sheet(wb, ws2, "Audit Trail");
     XLSX.writeFile(wb, `invoices-audit-${istToday()}.xlsx`);
+    } catch (error) { toastError(error, "Invoice export failed; no incomplete file was downloaded"); }
   }
 
   async function printSegBill(bill: {
@@ -541,7 +482,7 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
             <button
               key={s}
               type="button"
-              onClick={() => setSegTab(s)}
+              onClick={() => { if (onListChange) onListChange({ seg: s, page: 1 }); else { setSegTab(s); setLocalPage(1); } }}
               className={`px-3 h-8 font-medium transition-colors ${
                 segTab === s ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted"
               }`}
@@ -550,7 +491,14 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
             </button>
           ))}
         </div>
-        <Input placeholder="Search invoice / booking / guest…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" />
+        <Input placeholder="Search invoice / booking / guest / mobile / company / GSTIN…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" />
+        {onListChange && <>
+          <select aria-label="Invoice status" value={statusParam ?? ""} onChange={(e) => onListChange({ status: e.target.value, page: 1 })} className="h-9 rounded-md border bg-background px-2 text-sm">
+            <option value="">All statuses</option><option value="open">Open</option><option value="settled">Settled</option><option value="due">Due</option><option value="void">Void</option>
+          </select>
+          <Input type="date" aria-label="Invoices from date" value={fromParam ?? ""} onChange={(e) => onListChange({ from: e.target.value, page: 1 })} className="w-40" />
+          <Input type="date" aria-label="Invoices to date" value={toParam ?? ""} onChange={(e) => onListChange({ to: e.target.value, page: 1 })} className="w-40" />
+        </>}
         {canViewAudit && (
           <div className="flex gap-1 rounded-md border p-1 bg-muted/30 ml-2">
             <button onClick={() => setAudit(false)}
@@ -569,11 +517,16 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
           </Button>
         )}
       </div>
+      <div className="flex flex-wrap gap-4 text-sm mb-3" aria-label="Full filtered invoice totals">
+        <span>Billed {inr(totals.billed)}</span><span>Paid {inr(totals.paid)}</span><span>Balance {inr(totals.balance)}</span>
+      </div>
+      {loading && <p role="status" className="p-4 text-sm text-muted-foreground">Loading invoices…</p>}
+      {loadError && <div role="alert" className="p-4 text-sm">Unable to load invoices. <Button variant="outline" onClick={load}>Retry</Button></div>}
       {segTab === "lodge" && (
       <Card>
         <CardContent className="p-0 divide-y">
-          {filtered.length === 0 && <p className="p-4 text-sm text-muted-foreground">No invoices.</p>}
-          {sortByBillNumberDesc(filtered).map((r) => {
+          {!loading && !loadError && rows.length === 0 && <p className="p-4 text-sm text-muted-foreground">No invoices.</p>}
+          {rows.map((r) => {
             const voided = !!r.is_deleted;
             return (
               <div key={r.id} className={`flex items-center gap-3 px-4 py-3 cursor-pointer ${voided ? "bg-rose-50/30" : "hover:bg-muted/50"}`}>
@@ -674,16 +627,8 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
       {segTab !== "lodge" && (
         <Card>
           <CardContent className="p-0 divide-y">
-            {segRows.filter((r) => !q ||
-              r.bill_number.toLowerCase().includes(q.toLowerCase()) ||
-              (r.guest_name ?? "").toLowerCase().includes(q.toLowerCase())
-            ).length === 0 && (
-              <p className="p-4 text-sm text-muted-foreground">No {segTab} bills.</p>
-            )}
-            {sortByBillNumberDesc(segRows.filter((r) => !q ||
-                r.bill_number.toLowerCase().includes(q.toLowerCase()) ||
-                (r.guest_name ?? "").toLowerCase().includes(q.toLowerCase()))
-            ).map((r) => {
+            {!loading && !loadError && segRows.length === 0 && <p className="p-4 text-sm text-muted-foreground">No {segTab} bills.</p>}
+            {segRows.map((r) => {
               const isComp = !!r.is_complimentary;
                 // Room guests pay their food/laundry through the room folio, so
                 // the segment bill's own paid_amount stays 0 — showing a
@@ -767,6 +712,8 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
           </CardContent>
         </Card>
       )}
+
+      <ListPagination page={page} total={total} loading={loading} noun="invoices" onPageChange={setPage} />
 
       {/* Read-only bill view (Food/Laundry) — opened by clicking a row or the eye icon */}
       <Dialog open={!!viewBill} onOpenChange={(o) => { if (!o) setViewBill(null); }}>

@@ -1,42 +1,58 @@
-# Proposed list indexes
+# Applied list performance changes
 
-These are proposed, not applied. Existing permissions and billing calculations remain unchanged. Ordered indexes support 50-row pages; trigram indexes support partial text search. Trade-off: additional storage and modest write overhead. Existing shorter indexes remain untouched.
+The approved index batches and joined read-only functions are installed. Invoices, Food/Laundry, Bookings and Events now request 50 rows per page, search the entire matching history, and keep server-computed summaries independent of the selected page. Existing row policies and financial functions were not changed.
 
-Before applying, verify the extension location and resolve its operator class using that schema. Read-only, caller-permission-preserving search/aggregate functions for joined lists will be submitted separately before applying; invoice, booking and report searches cannot safely be reduced to searches of the visible page.
+## Applied indexes
 
-```sql
--- Proposed only: no application yet. No rows, policies, or financial functions change.
-CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
-CREATE INDEX IF NOT EXISTS hp_folios_list_page ON public.folios (property_id, created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS hp_segment_bills_list_page ON public.segment_bills (property_id, segment, created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS hp_bookings_list_page ON public.bookings (property_id, created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS hp_guests_list_page ON public.guests (property_id, created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS hp_payments_list_page ON public.payments (property_id, paid_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS hp_kot_orders_list_page ON public.kot_orders (property_id, created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS hp_housekeeping_tasks_list_page ON public.housekeeping_tasks (property_id, created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS hp_activity_log_list_page ON public.activity_log (property_id, created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS hp_folios_invoice_number_search ON public.folios USING gin (invoice_number gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_folios_guest_name_search ON public.folios USING gin (guest_name gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_folios_guest_company_search ON public.folios USING gin (guest_company gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_folios_guest_gstin_search ON public.folios USING gin (guest_gstin gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_segment_bills_bill_number_search ON public.segment_bills USING gin (bill_number gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_segment_bills_guest_name_search ON public.segment_bills USING gin (guest_name gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_bookings_booking_number_search ON public.bookings USING gin (booking_number gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_bookings_banquet_number_search ON public.bookings USING gin (banquet_number gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_bookings_host_name_search ON public.bookings USING gin (host_name gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_bookings_host_mobile_search ON public.bookings USING gin (host_mobile gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_guests_name_search ON public.guests USING gin (name gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_guests_mobile_search ON public.guests USING gin (mobile gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_guests_email_search ON public.guests USING gin (email gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_guests_company_search ON public.guests USING gin (company gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_guests_gst_number_search ON public.guests USING gin (gst_number gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_billing_companies_name_search ON public.billing_companies USING gin (name gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_billing_companies_gstin_search ON public.billing_companies USING gin (gstin gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_kot_orders_kot_number_search ON public.kot_orders USING gin (kot_number gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_kot_orders_guest_name_search ON public.kot_orders USING gin (guest_name gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_housekeeping_tasks_notes_search ON public.housekeeping_tasks USING gin (notes gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_housekeeping_tasks_task_type_search ON public.housekeeping_tasks USING gin (task_type gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_activity_log_reference_label_search ON public.activity_log USING gin (reference_label gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_activity_log_user_name_search ON public.activity_log USING gin (user_name gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS hp_activity_log_action_type_search ON public.activity_log USING gin (action_type gin_trgm_ops);
-```
+All text indexes use `extensions.gin_trgm_ops`; pg_trgm was absent and installed in `extensions`.
+
+- `hp_folios_{invoice_number,guest_name,guest_company,guest_gstin}_search` (4)
+- `hp_segment_bills_{bill_number,guest_name}_search` (2)
+- `hp_bookings_{booking_number,banquet_number,host_name,host_mobile}_search` (4)
+- `hp_guests_{name,mobile,email,company,gst_number}_search` (5)
+- `hp_billing_companies_{name,gstin}_search` (2)
+- `hp_kot_orders_{kot_number,guest_name}_search` (2)
+- `hp_housekeeping_tasks_{notes,task_type}_search` (2)
+- `hp_activity_log_{reference_label,user_name,action_type}_search` (3)
+- `hp_housekeeping_tasks_list_page` on property/created time/id (1)
+- `hp_activity_log_lookup` on property/action/reference/created time/id (1)
+
+Total: 26 indexes. Each of the three batches was checked after application (6, then 15, then 26 total indexes).
+
+## Proposed indexes skipped; existing prefixes reused
+
+No existing index was removed. The existing prefixes support property/date browsing, with an explicit unique id tie-breaker in the query.
+
+| Skipped proposal | Existing index reused |
+|---|---|
+| hp_folios_list_page | idx_folios_property_created |
+| hp_segment_bills_list_page | idx_segment_bills_prop_segment |
+| hp_bookings_list_page | idx_bookings_property_created |
+| hp_guests_list_page | idx_guests_property_created |
+| hp_payments_list_page | idx_payments_property |
+| hp_kot_orders_list_page | idx_kot_orders_property_created |
+| hp_activity_log_list_page | idx_activity_log_property_created |
+
+## Invoice load comparison
+
+Controlled local development browser test: temporary account, simulated identical 2,404-record Data API dataset, three full navigations in the same browser. Before: 11,936 / 8,803 / 9,335 ms. After: 2,210 / 674 / 634 ms. Median: **9.33 seconds → 0.67 seconds**, about **93% lower**. This measures browser transfer/render behavior with mocked requests; it is NOT a production/staff-network benchmark and does not measure index latency. The first run includes cold navigation costs.
+
+A separate live read-only test used a temporary owner assignment (removed afterward), not the owner's own login. Live invoice query: 445 ms first page, 433 ms second page in the recorded run. 1,730 eligible numbered Lodge invoices, 1,562 Food bills, 34 Laundry bills, 1,606 visible Bookings and 303 Events were returned with exact full counts. Every set's totals matched independent reads of ALL permitted base rows; summaries stayed identical across pages. Two invoice pages were disjoint. A bill-number search found its target.
+
+Activity plan changed from a 16,478-row sequential scan to `hp_activity_log_lookup`. Main table buffer reads fell from 997 to 14 for the sampled query. Recorded execution varied with database load (17.6 ms before including property lookup; 7.6 ms after using the already-known property). These are not strictly comparable latency benchmarks; the confirmed improvement is index use and reduced scanned data.
+
+## Safety and verification
+
+- Invoice-number descending order preserved globally, with deterministic created-time/id ties.
+- Existing numbered-invoice eligibility and banquet visibility preserved.
+- Room-billed and complimentary segment balances preserve prior display meanings; refunds/credit values pass through unchanged.
+- Invoice Excel and audit export read every matching page; a later-page error or short response rejects rather than downloads a partial file. Browser download contained the last invoice and audit rows from a 125-record fixture.
+- Browser checks exercised all five lists: page two, full-history search/reset, URL state, and unchanged full-set summaries.
+- User-keyed profile reads were reused across internal navigation and profile opening; saving refreshed the shared entry.
+- A signed-in account with no property assignment saw Access denied and all joined helpers returned no hotel records or totals. Anonymous execution grants are absent.
+- Folios and segment bills had identical full-row hashes before and after the work: no hotel billing rows changed.
+- 23 Vitest tests passed, including the existing split and QZ safeguards. Latest compilation passed.
+
+## Held / not changed
+
+Reports, dashboard refresh, QZ retry/printing behavior, financial functions, RLS policies, staff assignments, and hotel billing records remain unchanged. Other growing-list conversions from the original broader task remain outside this approved five-list batch; they are not claimed complete. The temporary verification role was removed.

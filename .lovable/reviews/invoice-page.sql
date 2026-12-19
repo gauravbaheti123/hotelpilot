@@ -1,4 +1,4 @@
--- PROPOSED ONLY. Read-only function; no billing writes or permission-policy changes.
+-- Approved read-only function. Preserve existing bill-number descending order and financial values.
 CREATE OR REPLACE FUNCTION public.hp_invoice_list_page(
   _property_id uuid, _segment text DEFAULT 'lodge', _q text DEFAULT '',
   _status text DEFAULT '', _from date DEFAULT NULL, _to date DEFAULT NULL,
@@ -43,17 +43,17 @@ WITH hidden_bookings AS MATERIALIZED (
   WHERE (_status='' OR c.status=_status)
     AND (_from IS NULL OR c.created_at >= (_from::timestamp AT TIME ZONE 'Asia/Kolkata'))
     AND (_to IS NULL OR c.created_at < ((_to+1)::timestamp AT TIME ZONE 'Asia/Kolkata'))
-    AND (_q='' OR position(lower(btrim(_q)) IN lower(coalesce(c.number,'')))>0
-      OR position(lower(btrim(_q)) IN lower(coalesce(c.booking_number,'')))>0
-      OR position(lower(btrim(_q)) IN lower(coalesce(c.guest_name,'')))>0
-      OR position(lower(btrim(_q)) IN lower(coalesce(c.booking_guest_name,'')))>0
-      OR position(lower(btrim(_q)) IN lower(coalesce(c.mobile,'')))>0
-      OR position(lower(btrim(_q)) IN lower(coalesce(c.guest_company,'')))>0
-      OR position(lower(btrim(_q)) IN lower(coalesce(c.guest_gstin,'')))>0
-      OR position(lower(btrim(_q)) IN lower(coalesce(c.company_name,'')))>0
-      OR position(lower(btrim(_q)) IN lower(coalesce(c.company_gstin,'')))>0
-      OR position(lower(btrim(_q)) IN lower(coalesce(c.company,'')))>0
-      OR position(lower(btrim(_q)) IN lower(coalesce(c.gst_number,'')))>0)
+    AND (btrim(_q)='' OR c.number ILIKE ('%' || replace(replace(replace(btrim(_q), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') || '%') ESCAPE E'\\'
+      OR c.booking_number ILIKE ('%' || replace(replace(replace(btrim(_q), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') || '%') ESCAPE E'\\'
+      OR c.guest_name ILIKE ('%' || replace(replace(replace(btrim(_q), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') || '%') ESCAPE E'\\'
+      OR c.booking_guest_name ILIKE ('%' || replace(replace(replace(btrim(_q), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') || '%') ESCAPE E'\\'
+      OR c.mobile ILIKE ('%' || replace(replace(replace(btrim(_q), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') || '%') ESCAPE E'\\'
+      OR c.guest_company ILIKE ('%' || replace(replace(replace(btrim(_q), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') || '%') ESCAPE E'\\'
+      OR c.guest_gstin ILIKE ('%' || replace(replace(replace(btrim(_q), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') || '%') ESCAPE E'\\'
+      OR c.company_name ILIKE ('%' || replace(replace(replace(btrim(_q), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') || '%') ESCAPE E'\\'
+      OR c.company_gstin ILIKE ('%' || replace(replace(replace(btrim(_q), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') || '%') ESCAPE E'\\'
+      OR c.company ILIKE ('%' || replace(replace(replace(btrim(_q), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') || '%') ESCAPE E'\\'
+      OR c.gst_number ILIKE ('%' || replace(replace(replace(btrim(_q), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') || '%') ESCAPE E'\\')
     AND (_payment_mode='' OR
       (c.kind='lodge' AND EXISTS (SELECT 1 FROM public.payments p WHERE p.folio_id=c.id
         AND NOT coalesce(p.is_wiped,false) AND p.mode=_payment_mode)) OR
@@ -62,10 +62,10 @@ WITH hidden_bookings AS MATERIALIZED (
   SELECT count(*) AS count,coalesce(sum(total_amount),0) AS billed,
     coalesce(sum(paid_amount),0) AS paid,coalesce(sum(balance_amount),0) AS balance FROM matched
 ), page_rows AS (
-  SELECT * FROM matched ORDER BY created_at DESC,id DESC LIMIT 50
+  SELECT *,coalesce(substring(number from '(\d+)\s*$')::numeric,0) AS bill_seq FROM matched ORDER BY bill_seq DESC,created_at DESC,id DESC LIMIT 50
     OFFSET ((greatest(1,least(coalesce(_page,1),2147483647))-1)::bigint*50)
 ), enriched AS (
-  SELECT p.created_at,p.id,
+  SELECT p.bill_seq,p.created_at,p.id,
     jsonb_build_object('id',p.id,'invoice_number',p.number,'bill_number',p.number,'status',p.status,
       'gst_mode',p.gst_mode,'total_amount',p.total_amount,'paid_amount',p.paid_amount,
       'balance_amount',p.balance_amount,'created_at',p.created_at,'updated_at',p.updated_at,
@@ -81,7 +81,7 @@ WITH hidden_bookings AS MATERIALIZED (
           WHERE br.booking_id=p.booking_id),'[]'::jsonb)) END) AS row
   FROM page_rows p
 )
-SELECT jsonb_build_object('rows',coalesce((SELECT jsonb_agg(row ORDER BY created_at DESC,id DESC) FROM enriched),'[]'::jsonb),
+SELECT jsonb_build_object('rows',coalesce((SELECT jsonb_agg(row ORDER BY bill_seq DESC,created_at DESC,id DESC) FROM enriched),'[]'::jsonb),
   'total',t.count,'totals',jsonb_build_object('billed',t.billed,'paid',t.paid,'balance',t.balance)) FROM totals t;
 $function$;
 REVOKE ALL ON FUNCTION public.hp_invoice_list_page(uuid,text,text,text,date,date,text,boolean,integer) FROM PUBLIC;

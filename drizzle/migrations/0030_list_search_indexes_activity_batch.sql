@@ -1,0 +1,11 @@
+CREATE INDEX IF NOT EXISTS hp_billing_companies_name_search ON public.billing_companies USING gin (name extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_billing_companies_gstin_search ON public.billing_companies USING gin (gstin extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_kot_orders_kot_number_search ON public.kot_orders USING gin (kot_number extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_kot_orders_guest_name_search ON public.kot_orders USING gin (guest_name extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_housekeeping_tasks_notes_search ON public.housekeeping_tasks USING gin (notes extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_housekeeping_tasks_task_type_search ON public.housekeeping_tasks USING gin (task_type extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_activity_log_reference_label_search ON public.activity_log USING gin (reference_label extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_activity_log_user_name_search ON public.activity_log USING gin (user_name extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_activity_log_action_type_search ON public.activity_log USING gin (action_type extensions.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hp_housekeeping_tasks_list_page ON public.housekeeping_tasks (property_id, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS hp_activity_log_lookup ON public.activity_log (property_id, action_type, reference_id, created_at DESC, id DESC);
