@@ -10,3 +10,12 @@
 - [ ] Reports conversion: explicitly held, waiting for individual approval.
 - [ ] Remaining original broad Task 1 lists (Expenses, Stock Movements, Attendance, Communications, WhatsApp, Petty Cash, user lists): outside this approved five-list batch; require a scoped follow-up, especially for financial/grouped summaries.
 - [x] Dashboard refresh and QZ retries left unchanged as requested.
+
+# Current four-task request
+- [x] Room 209: read-only booking/room/bill/payment/audit inspection. Paid ₹6,311 and previously numbered; no deletion permitted.
+- [ ] Room 209: release or cancel/refund using owner-authorized, reason-required path; waiting for the user's choice. Preserve assigned numbers.
+- [ ] Person names: shared formatter, all person-name inputs, save-time triggers and regression tests.
+- [ ] Old names: show ~20 samples and count; bulk cleanup waits for confirmation of preview.
+- [ ] Dashboard Rooms: needs-cleaning card only, cream SVG broom and accessible hover/long-press tooltip.
+- [ ] Invoices: hide summary and use count-only paging without unused monetary aggregates.
+- [ ] Checks: tests, compilation, browser checks, review and commit.

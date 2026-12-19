@@ -232,6 +232,13 @@
       "when": 1797658653246,
       "tag": "0032_read_only_booking_event_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797659769593,
+      "tag": "0033_normalize_person_names_on_save",
+      "breakpoints": true
     }
   ]
 }

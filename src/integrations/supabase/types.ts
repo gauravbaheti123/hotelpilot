@@ -6772,6 +6772,7 @@ export type Database = {
         }
         Returns: Json
       }
+      hp_person_name: { Args: { _value: string }; Returns: string }
       in_grace_window: { Args: { _ts: string }; Returns: boolean }
       is_conforming_bill_number: {
         Args: { _prefix: string; _value: string }
