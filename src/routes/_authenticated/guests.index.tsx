@@ -21,13 +21,20 @@ import {
 import { toast } from "sonner";
 import { logActivity, userDisplayName } from "@/lib/activityLog";
 
+import { ListPagination } from "@/components/ListPagination";
+import { readListPage, listSearchOr, LIST_PAGE_SIZE } from "@/lib/listPage";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useRegisterRefresh } from "@/components/PullToRefresh";
 import { istToday } from "@/lib/date";
 import { reportQueryError } from "@/lib/queryError";
 import { toastError } from "@/lib/errorMessage";
 export const Route = createFileRoute("/_authenticated/guests/")({
-  head: () => ({ meta: [{ title: "Guests — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "Guests — HotelPilot" }, { name: "description", content: "Search and manage HotelPilot guest records." }, { property: "og:title", content: "Guests — HotelPilot" }, { property: "og:description", content: "Search and manage guest records." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  validateSearch: (search: Record<string, unknown>): { q?: string; filter?: string; page?: number } => ({
+    q: typeof search["q"] === "string" ? search["q"] : undefined,
+    filter: typeof search["filter"] === "string" ? search["filter"] : undefined,
+    page: Number.isFinite(Number(search["page"])) ? Math.max(1, Math.floor(Number(search["page"]))) : undefined,
+  }),
   component: () => (<RequirePermission module="guest_crm"><GuestsListPage /></RequirePermission>),
 });
 
@@ -52,12 +59,6 @@ const SAMPLE_CSV = [
 const GUEST_FETCH_LIMIT = 15500;
 const GUEST_PAGE_SIZE = 1000;
 
-/**
- * Part 3 (perf) — the list itself is now genuinely paginated: 100 rows per
- * request, more fetched on scroll. The big page size above is only used by
- * CSV export / import de-dupe, which legitimately need every row.
- */
-const LIST_PAGE_SIZE = 100;
 /** Row height used by the virtualizer (px) — matches px-4 py-3 rows. */
 const ROW_HEIGHT = 61;
 
@@ -122,12 +123,14 @@ function GuestsListPage() {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [q, setQ] = useState("");
-  const [debouncedQ, setDebouncedQ] = useState("");
-  const [filter, setFilter] = useState<"all" | "blacklist" | "corporate">("all");
+  const searchState = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const page = searchState.page ?? 1;
+  const filter = ["blacklist", "corporate"].includes(searchState.filter ?? "") ? searchState.filter! : "all";
+  const debouncedQ = searchState.q ?? "";
+  const [q, setQ] = useState(debouncedQ);
+  const setFilter = (value: string) => { void navigate({ search: (prev) => ({ ...prev, filter: value, page: 1 }) }); };
   const [toDelete, setToDelete] = useState<Row | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -142,38 +145,23 @@ function GuestsListPage() {
 
   // Debounce the search box so typing doesn't fire a query per keystroke.
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedQ(q.trim()), 300);
+    if (q.trim() === debouncedQ) return;
+    const t = setTimeout(() => { void navigate({ search: (prev) => ({ ...prev, q: q.trim(), page: 1 }), replace: true }); }, 300);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, debouncedQ, navigate]);
+  useEffect(() => { setQ(debouncedQ); }, [debouncedQ]);
 
-  /**
-   * Fetches one page of guests. Search and the filter chips are applied
-   * server-side now that the client no longer holds the full table.
-   */
-  const fetchPage = useCallback(async (offset: number, withCount = offset === 0) => {
-    const term = debouncedQ.replace(/[,()]/g, " ").trim();
-    // PERF: the exact count is a second full scan of the filtered set. The
-    // header only needs it once, on the first page — every "load more" page
-    // used to pay for it again. Pass withCount=false for subsequent pages.
-    let query = supabase.from("guests")
-      .select(
-        "id,name,mobile,email,city,tags,is_blacklisted,gst_number,company,guest_type",
-        withCount ? { count: "exact" } : undefined,
-      )
-      .eq("property_id", propertyId!);
-    if (filter === "blacklist") query = query.eq("is_blacklisted", true);
-    if (filter === "corporate") query = query.eq("guest_type", "corporate");
-    if (term) {
-      const like = `%${term}%`;
-      query = query.or(
-        `name.ilike.${like},mobile.ilike.${like},email.ilike.${like},company.ilike.${like}`,
-      );
-    }
-    const { data, error, count } = await query
-      .order("created_at", { ascending: false })
-      .range(offset, offset + LIST_PAGE_SIZE - 1);
-    if (error) throw error;
-    return { batch: (data ?? []) as unknown as Row[], count: count ?? 0 };
+  const fetchPage = useCallback(async (offset: number) => {
+    if (!propertyId) return { batch: [] as Row[], count: 0 };
+    const result = await readListPage<Row>(Math.floor(offset / LIST_PAGE_SIZE) + 1, (from, to) => {
+      const select: string = "id,name,mobile,email,city,tags,is_blacklisted,gst_number,company,guest_type";
+      let query = supabase.from("guests").select(select, { count: "exact" }).eq("property_id", propertyId);
+      if (filter === "blacklist") query = query.eq("is_blacklisted", true);
+      if (filter === "corporate") query = query.eq("guest_type", "corporate");
+      if (debouncedQ.trim()) query = query.or(listSearchOr(["name", "mobile", "email", "company", "gst_number"], debouncedQ));
+      return query.order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, to).returns<Row[]>();
+    });
+    return { batch: result.rows, count: result.total };
   }, [propertyId, filter, debouncedQ]);
 
   // First page — re-runs whenever property, search term or filter changes.
@@ -183,50 +171,38 @@ function GuestsListPage() {
     setLoading(true);
     (async () => {
       try {
-        const { batch, count } = await fetchPage(0);
+        const { batch, count } = await fetchPage((page - 1) * LIST_PAGE_SIZE);
         if (cancelled) return;
         setRows(batch);
         setTotal(count);
-        setHasMore(batch.length === LIST_PAGE_SIZE);
+        if (page > Math.max(1, Math.ceil(count / LIST_PAGE_SIZE))) {
+          void navigate({ search: (prev) => ({ ...prev, page: Math.max(1, Math.ceil(count / LIST_PAGE_SIZE)) }), replace: true });
+        }
         setSelected(new Set());
       } catch (error: any) {
+        if (!cancelled) { setRows([]); setTotal(0); }
         if (!cancelled) toastError(error, "Could not load guests");
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [propertyId, fetchPage]);
-
-  const loadMore = useCallback(async () => {
-    if (loadingMore || !hasMore) return;
-    setLoadingMore(true);
-    try {
-      const { batch } = await fetchPage(rows.length, false);
-      setRows((prev) => [...prev, ...batch]);
-      setHasMore(batch.length === LIST_PAGE_SIZE);
-    } catch (error: any) {
-      toastError(error, "Could not load more guests");
-    } finally {
-      setLoadingMore(false);
-    }
-  }, [loadingMore, hasMore, fetchPage, rows.length]);
+  }, [propertyId, fetchPage, page]);
 
   /** Full reload after a mutation (delete / import). */
   const load = useCallback(() => {
     setRows([]);    if (!propertyId) return;
     (async () => {
       try {
-        const { batch, count } = await fetchPage(0);
+        const { batch, count } = await fetchPage((page - 1) * LIST_PAGE_SIZE);
         setRows(batch);
         setTotal(count);
-        setHasMore(batch.length === LIST_PAGE_SIZE);
         setSelected(new Set());
       } catch (error: any) {
         toastError(error, "Could not load guests");
       }
     })();
-  }, [propertyId, fetchPage]);
+  }, [propertyId, fetchPage, page]);
 
   /**
    * Pull-to-refresh (native shell only). This list is virtualized with
@@ -237,10 +213,9 @@ function GuestsListPage() {
   useRegisterRefresh(async () => {
     if (!propertyId) return;
     try {
-      const { batch, count } = await fetchPage(0);
+      const { batch, count } = await fetchPage((page - 1) * LIST_PAGE_SIZE);
       setRows(batch);
       setTotal(count);
-      setHasMore(batch.length === LIST_PAGE_SIZE);
       setSelected(new Set());
     } catch (error: any) {
       toastError(error, "Could not refresh guests");
@@ -419,13 +394,6 @@ function GuestsListPage() {
   });
   const virtualRows = virtualizer.getVirtualItems();
 
-  // Infinite scroll: pull the next page as the last rendered row approaches.
-  useEffect(() => {
-    const last = virtualRows[virtualRows.length - 1];
-    if (!last) return;
-    if (last.index >= filtered.length - 10 && hasMore && !loadingMore) void loadMore();
-  }, [virtualRows, filtered.length, hasMore, loadingMore, loadMore]);
-
   const allSelected = filtered.length > 0 && filtered.every((r) => selected.has(r.id));
   function toggleAll() {
     if (allSelected) setSelected(new Set());
@@ -442,7 +410,7 @@ function GuestsListPage() {
   return (
     <AppShell title="Guests">
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <Input placeholder="Search name / mobile / email / company…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" />
+        <Input placeholder="Search name / mobile / email / company / GSTIN…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" />
         <Chip label={`All (${total})`} active={filter === "all"} onClick={() => setFilter("all")} />
         <Chip label="Corporate" active={filter === "corporate"} onClick={() => setFilter("corporate")} />
         <Chip label="Blacklist" active={filter === "blacklist"} onClick={() => setFilter("blacklist")} />
@@ -515,9 +483,10 @@ function GuestsListPage() {
           );
         })}
         </div>
-        {loadingMore && <p className="p-3 text-center text-xs text-muted-foreground">Loading more…</p>}
         </div>
       </CardContent></Card>
+      <ListPagination page={page} total={total} loading={loading || q.trim() !== debouncedQ} noun="guests"
+        onPageChange={(next) => { setSelected(new Set()); void navigate({ search: (prev) => ({ ...prev, page: next }) }); }} />
 
       <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
         <AlertDialogContent>
