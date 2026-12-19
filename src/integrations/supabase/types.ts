@@ -6772,6 +6772,20 @@ export type Database = {
         }
         Returns: Json
       }
+      hp_invoice_list_rows_page: {
+        Args: {
+          _audit?: boolean
+          _from?: string
+          _page?: number
+          _payment_mode?: string
+          _property_id: string
+          _q?: string
+          _segment?: string
+          _status?: string
+          _to?: string
+        }
+        Returns: Json
+      }
       hp_person_name: { Args: { _value: string }; Returns: string }
       in_grace_window: { Args: { _ts: string }; Returns: boolean }
       is_conforming_bill_number: {

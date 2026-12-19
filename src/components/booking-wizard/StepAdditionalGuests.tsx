@@ -1,3 +1,4 @@
+import { normalizePersonName } from "@/lib/personName";
 // Part 3 — Step 2: occupancy + accompanying guests (booking_guests rows).
 // Skipped entirely for reservations (handled by the wizard shell).
 import { useEffect, useState } from "react";
@@ -7,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { IdDocUploadPair } from "@/components/booking-wizard/IdDocUploadPair";
-import { NATIONS, titleCase } from "@/lib/indiaGeo";
+import { NATIONS } from "@/lib/indiaGeo";
 import { ID_PROOF_TYPES, ID_PROOF_LABELS } from "@/lib/guests";
 import { isValidMobile, sanitizeMobile, MOBILE_ERROR } from "@/lib/mobile";
 import { isAadhaarType, formatAadhaar, AADHAAR_MAX_LENGTH } from "@/lib/aadhaar";
@@ -188,7 +189,7 @@ function ExtraGuestCard({
           <Input
             value={guest.name} maxLength={120}
             onChange={(e) => onChange({ name: e.target.value })}
-            onBlur={(e) => onChange({ name: titleCase(e.target.value) })}
+            onBlur={(e) => onChange({ name: normalizePersonName(e.target.value) })}
           />
         </div>
         <div className="grid gap-2">

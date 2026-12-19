@@ -177,6 +177,7 @@ export function EventRoomBlocks({
                   </Field>
                   <Field label={i === 0 ? "Guest name *" : ""}>
                     <Input
+                      autoPersonName
                       value={r.guestName}
                       onChange={(e) => patchRow(i, { guestName: e.target.value })}
                     />

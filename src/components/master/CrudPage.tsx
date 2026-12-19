@@ -68,6 +68,8 @@ export interface FieldDef {
   colSpan?: 1 | 2;
   /** Opt-in Title Casing on blur (name/address-type fields only). */
   titleCase?: boolean;
+  /** Person-name normalization; company fields must never opt in. */
+  personName?: boolean;
   /** Custom control (type: "custom") — receives the current value and a setter. */
   render?: (value: any, set: (v: any) => void, row: Record<string, any>) => ReactNode;
 }
@@ -531,5 +533,5 @@ function renderField(
   if (f.type === "date") {
     return <Input type="date" value={v ?? ""} onChange={(e) => set(e.target.value)} />;
   }
-  return <Input value={v ?? ""} onChange={(e) => set(e.target.value)} />;
+  return <Input autoPersonName={f.personName} value={v ?? ""} onChange={(e) => set(e.target.value)} />;
 }

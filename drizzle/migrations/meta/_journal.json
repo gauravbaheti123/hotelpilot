@@ -239,6 +239,13 @@
       "when": 1797659769593,
       "tag": "0033_normalize_person_names_on_save",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797659953318,
+      "tag": "0034_invoice_count_only_pages",
+      "breakpoints": true
     }
   ]
 }

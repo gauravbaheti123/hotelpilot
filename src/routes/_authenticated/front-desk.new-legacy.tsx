@@ -50,7 +50,7 @@ import { RequirePermission } from "@/components/RequirePermission";
 import { reportQueryError } from "@/lib/queryError";
 import { toastError, errorMessage } from "@/lib/errorMessage";
 export const Route = createFileRoute("/_authenticated/front-desk/new-legacy")({
-  head: () => ({ meta: [{ title: "New Booking — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "New Booking \u2014 HotelPilot" }, { name: "description", content: "Manage new booking in HotelPilot." }, { property: "og:title", content: "New Booking \u2014 HotelPilot" }, { property: "og:description", content: "Manage new booking in HotelPilot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   validateSearch: (s: Record<string, unknown>) => ({
     roomId: typeof s.roomId === "string" ? s.roomId : undefined,
     categoryId: typeof s.categoryId === "string" ? s.categoryId : undefined,
@@ -888,7 +888,7 @@ function NewBookingPage() {
             )}
 
             <div className="grid grid-cols-2 gap-3">
-            <F label="Full name *"><Input autoTitleCase value={name} onChange={(e) => setName(e.target.value)} /></F>
+            <F label="Full name *"><Input autoPersonName value={name} onChange={(e) => setName(e.target.value)} /></F>
             <F label="Mobile *">
               <Input
                 value={mobile}
@@ -918,7 +918,7 @@ function NewBookingPage() {
               </Select>
             </F>
             <F label="ID number"><Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} /></F>
-            <F label="Company (optional)"><Input autoTitleCase value={company} onChange={(e) => setCompany(e.target.value)} /></F>
+            <F label="Company (optional)"><Input value={company} onChange={(e) => setCompany(e.target.value)} /></F>
             <F label="GSTIN (optional)">
               <Input
                 id="gstin-input"
@@ -1026,7 +1026,7 @@ function NewBookingPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <F label="Full name *">
-                      <Input autoTitleCase value={g.name} onChange={(e) => updateExtra(g.key, { name: e.target.value })} />
+                      <Input autoPersonName value={g.name} onChange={(e) => updateExtra(g.key, { name: e.target.value })} />
                     </F>
                     <F label="Age *">
                       <Input type="number" value={g.age} onChange={(e) => updateExtra(g.key, { age: e.target.value })} />

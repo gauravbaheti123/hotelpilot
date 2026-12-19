@@ -8,6 +8,20 @@ export interface InvoiceListFilters {
 export interface InvoicePage<T> {
   rows: T[]; total: number; totals: { billed: number; paid: number; balance: number };
 }
+/** The Invoices screen needs counts, but not the monetary summary aggregates. */
+export async function fetchInvoiceRowsPage<T>(filters: InvoiceListFilters, page: number): Promise<Pick<InvoicePage<T>, "rows" | "total">> {
+  const { data, error } = await supabase.rpc("hp_invoice_list_rows_page" as any, {
+    _property_id: filters.propertyId, _segment: filters.segment, _q: filters.q ?? "",
+    _status: filters.status ?? "", _from: filters.from || undefined, _to: filters.to || undefined,
+    _payment_mode: filters.paymentMode ?? "", _audit: filters.audit ?? false, _page: page,
+  });
+  if (error) throw error;
+  const result = data as unknown as Pick<InvoicePage<T>, "rows" | "total"> | null;
+  if (!result || !Array.isArray(result.rows) || !Number.isFinite(Number(result.total))) {
+    throw new Error("Invoice results were incomplete. Please retry.");
+  }
+  return result;
+}
 export async function fetchInvoicePage<T>(filters: InvoiceListFilters, page: number): Promise<InvoicePage<T>> {
   const { data, error } = await supabase.rpc("hp_invoice_list_page", {
     _property_id: filters.propertyId, _segment: filters.segment, _q: filters.q ?? "",

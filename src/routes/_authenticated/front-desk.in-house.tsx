@@ -31,7 +31,7 @@ import { istToday } from "@/lib/date";
 import { reportQueryError, guardQuery } from "@/lib/queryError";
 import { toastError } from "@/lib/errorMessage";
 export const Route = createFileRoute("/_authenticated/front-desk/in-house")({
-  head: () => ({ meta: [{ title: "In-house — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "In-house \u2014 HotelPilot" }, { name: "description", content: "Manage in-house in HotelPilot." }, { property: "og:title", content: "In-house \u2014 HotelPilot" }, { property: "og:description", content: "Manage in-house in HotelPilot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => (<RequirePermission module="inhouse"><InHousePage /></RequirePermission>),
 });
 
@@ -326,7 +326,7 @@ function AssignGuestDialog({
           )}
           <div className="border-t pt-3 space-y-2">
             <div className="text-xs font-semibold text-muted-foreground">Or create new</div>
-            <Input placeholder="Full name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <Input autoPersonName placeholder="Full name" value={newName} onChange={(e) => setNewName(e.target.value)} />
             <Input placeholder="Mobile" value={newMobile} onChange={(e) => setNewMobile(e.target.value)} />
           </div>
         </div>

@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 import { titleCase } from "@/lib/indiaGeo";
+import { normalizePersonName } from "@/lib/personName";
 
 export interface InputProps extends React.ComponentProps<"input"> {
   /**
@@ -12,10 +13,12 @@ export interface InputProps extends React.ComponentProps<"input"> {
    * reference/bill numbers, HSN or free-text notes.
    */
   autoTitleCase?: boolean;
+  /** Person names only, preserving initials and surname punctuation. */
+  autoPersonName?: boolean;
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, autoTitleCase, onBlur, onChange, ...props }, ref) => {
+  ({ className, type, autoTitleCase, autoPersonName, onBlur, onChange, ...props }, ref) => {
     return (
       <input
         type={type}
@@ -26,8 +29,8 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         ref={ref}
         onChange={onChange}
         onBlur={(e) => {
-          if (autoTitleCase) {
-            const next = titleCase(e.target.value ?? "");
+          if (autoTitleCase || autoPersonName) {
+            const next = (autoPersonName ? normalizePersonName : titleCase)(e.target.value ?? "");
             if (next !== e.target.value) {
               e.target.value = next;
               onChange?.({

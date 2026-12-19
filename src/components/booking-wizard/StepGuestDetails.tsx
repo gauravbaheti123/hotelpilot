@@ -1,3 +1,4 @@
+import { normalizePersonName } from "@/lib/personName";
 // Part 2 — Step 1: main guest details (basic / address / doc) with existing
 // guest search, duplicate detection and Drive document upload + thumbnail.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -9,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { CityInput, StateSelect, PincodeInput } from "@/components/AddressFields";
 import { IdDocUploadPair } from "@/components/booking-wizard/IdDocUploadPair";
-import { NATIONS, DEFAULT_NATION, titleCase } from "@/lib/indiaGeo";
+import { NATIONS, DEFAULT_NATION } from "@/lib/indiaGeo";
 import { ID_PROOF_TYPES, ID_PROOF_LABELS } from "@/lib/guests";
 import { isValidMobile, sanitizeMobile, MOBILE_ERROR } from "@/lib/mobile";
 import { isAadhaarType, formatAadhaar, AADHAAR_MAX_LENGTH } from "@/lib/aadhaar";
@@ -227,7 +228,7 @@ export function StepGuestDetails({ propertyId, guest, onChange, variant = "lodge
                 autoComplete="off"
                 onChange={(e) => handleNameChange(e.target.value)}
                 onFocus={() => setListOpen(true)}
-                onBlur={(e) => onChange({ name: titleCase(e.target.value) })}
+                onBlur={(e) => onChange({ name: normalizePersonName(e.target.value) })}
               />
               {searching && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />}
               {listOpen && matches.length > 0 && (

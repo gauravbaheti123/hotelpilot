@@ -6,7 +6,7 @@ import { useCurrentProperty } from "@/hooks/use-property";
 
 import { RequirePermission } from "@/components/RequirePermission";
 export const Route = createFileRoute("/_authenticated/masters/staff")({
-  head: () => ({ meta: [{ title: "Staff — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "Staff \u2014 HotelPilot" }, { name: "description", content: "Manage staff in HotelPilot." }, { property: "og:title", content: "Staff \u2014 HotelPilot" }, { property: "og:description", content: "Manage staff in HotelPilot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => (<RequirePermission module="master_data"><StaffPage /></RequirePermission>),
 });
 
@@ -23,7 +23,7 @@ interface Staff {
 }
 
 const fields: FieldDef[] = [
-  { name: "name", label: "Full name", type: "text", required: true, titleCase: true },
+  { name: "name", label: "Full name", type: "text", required: true, personName: true },
   { name: "mobile", label: "Mobile", type: "text" },
   { name: "email", label: "Email", type: "text" },
   { name: "designation", label: "Designation", type: "text" },

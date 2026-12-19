@@ -22,7 +22,7 @@ import { lookupExistingGuestId } from "@/lib/guestIdLookup";
 import { RequirePermission } from "@/components/RequirePermission";
 import { toastError } from "@/lib/errorMessage";
 export const Route = createFileRoute("/_authenticated/guests/new")({
-  head: () => ({ meta: [{ title: "New Guest — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "New Guest \u2014 HotelPilot" }, { name: "description", content: "Manage new guest in HotelPilot." }, { property: "og:title", content: "New Guest \u2014 HotelPilot" }, { property: "og:description", content: "Manage new guest in HotelPilot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => (<RequirePermission module="guest_crm"><NewGuestPage /></RequirePermission>),
 });
 
@@ -109,7 +109,7 @@ function NewGuestPage() {
         <CardHeader><CardTitle className="text-base">Guest details</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-3 md:grid-cols-2">
-            <Field label="Full name *"><Input autoTitleCase value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></Field>
+            <Field label="Full name *"><Input autoPersonName value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></Field>
             <Field label="Mobile *">
               <Input
                 value={mobile}
@@ -165,7 +165,7 @@ function NewGuestPage() {
             </Field>
             <div className="md:col-span-2">
               <Field label="Company Name">
-                <Input autoTitleCase value={company} onChange={(e) => setCompany(e.target.value)} maxLength={200} placeholder="e.g. Growth Story Pvt Ltd" />
+                <Input value={company} onChange={(e) => setCompany(e.target.value)} maxLength={200} placeholder="e.g. Growth Story Pvt Ltd" />
                 <p className="mt-1 text-[11px] text-muted-foreground">Optional — useful for corporate / business travelers</p>
               </Field>
             </div>

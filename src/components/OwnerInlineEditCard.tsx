@@ -290,7 +290,7 @@ export function OwnerInlineEditCard({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label className="text-xs">Guest Name</Label>
-            <Input className="h-9" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input autoPersonName className="h-9" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Room</Label>

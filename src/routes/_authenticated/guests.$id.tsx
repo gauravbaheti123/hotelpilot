@@ -31,7 +31,7 @@ import { RequirePermission } from "@/components/RequirePermission";
 import { reportQueryError } from "@/lib/queryError";
 import { toastError } from "@/lib/errorMessage";
 export const Route = createFileRoute("/_authenticated/guests/$id")({
-  head: () => ({ meta: [{ title: "Guest — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "Guest \u2014 HotelPilot" }, { name: "description", content: "Manage guest in HotelPilot." }, { property: "og:title", content: "Guest \u2014 HotelPilot" }, { property: "og:description", content: "Manage guest in HotelPilot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => (<RequirePermission module="guest_crm"><GuestDetail /></RequirePermission>),
 });
 
@@ -352,7 +352,7 @@ function GuestDetail() {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-3 md:grid-cols-2">
-            <Field label="Name"><Input autoTitleCase readOnly={ro} value={g.name} onChange={(e) => patch("name", e.target.value)} maxLength={120} /></Field>
+            <Field label="Name"><Input autoPersonName readOnly={ro} value={g.name} onChange={(e) => patch("name", e.target.value)} maxLength={120} /></Field>
             <Field label="Mobile *">
               <Input
                 readOnly={ro}
@@ -397,7 +397,7 @@ function GuestDetail() {
               )}
             </Field>
             <Field label="Company Name">
-              <Input autoTitleCase readOnly={ro} value={g.company ?? ""} onChange={(e) => patch("company", e.target.value)} maxLength={200} placeholder="e.g. Growth Story Pvt Ltd" />
+              <Input readOnly={ro} value={g.company ?? ""} onChange={(e) => patch("company", e.target.value)} maxLength={200} placeholder="e.g. Growth Story Pvt Ltd" />
               <p className="mt-1 text-[11px] text-muted-foreground">Optional — useful for corporate / business travelers</p>
             </Field>
             <Field label="GSTIN">

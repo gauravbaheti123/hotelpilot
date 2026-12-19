@@ -1,10 +1,16 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
-import { collectInvoicePages, fetchInvoicePage } from "@/lib/invoiceList";
+import { collectInvoicePages, fetchInvoicePage, fetchInvoiceRowsPage } from "@/lib/invoiceList";
 import { profileQueryOptions } from "@/lib/profileQuery";
 beforeEach(() => rpc.mockReset());
 describe("invoice server pages", () => {
+  it("uses count-only pages without requiring or requesting monetary totals", async () => {
+    const data = { rows: [{ total_amount: 100, paid_amount: 80, balance_amount: 20 }], total: 125 };
+    rpc.mockResolvedValue({ data, error: null });
+    expect(await fetchInvoiceRowsPage({ propertyId: "p", segment: "laundry", q: "Outside", status: "settled" }, 2)).toEqual(data);
+    expect(rpc).toHaveBeenCalledWith("hp_invoice_list_rows_page", expect.objectContaining({ _segment: "laundry", _q: "Outside", _status: "settled", _page: 2 }));
+  });
   it("keeps full filtered totals, not totals from the 50 visible rows", async () => {
     const totals = { billed: 240400, paid: 192320, balance: 48080 };
     rpc.mockResolvedValue({ data: { rows: [{ total_amount: 100, paid_amount: 80, balance_amount: 20 }], total: 2404, totals }, error: null });

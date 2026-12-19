@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback, useMemo, memo, useRef } from "react";
 import { AppShell } from "@/components/AppShell";
+import { NeedsCleaningRoomCard } from "@/components/NeedsCleaningRoomCard";
 import { useAuth } from "@/hooks/use-auth";
 import { useCurrentProperty } from "@/hooks/use-property";
 import { supabase } from "@/integrations/supabase/client";
@@ -50,7 +51,7 @@ import { reportQueryError, guardQuery } from "@/lib/queryError";
 import { toastError } from "@/lib/errorMessage";
 import { ROOM_STATUS_COLORS, PENDING_FOOD_BADGE, roomStatusColor } from "@/lib/roomStatusColors";
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "Dashboard \u2014 HotelPilot" }, { name: "description", content: "Manage dashboard in HotelPilot." }, { property: "og:title", content: "Dashboard \u2014 HotelPilot" }, { property: "og:description", content: "Manage dashboard in HotelPilot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => (<RequirePermission module="dashboard"><DashboardRouter /></RequirePermission>),
 });
 
@@ -1702,11 +1703,14 @@ const RoomCard = memo(function RoomCard({
     );
   }
 
+  if (kind === "dirty") {
+    return <NeedsCleaningRoomCard roomNumber={room.room_number} numberColor={meta.fg} onPick={onPick} />;
+  }
+
   const isCompact = kind !== "occupied";
   const cardHeight = 118;
   const hintText =
-    kind === "dirty" ? "🧹 Needs cleaning"
-    : kind === "maintenance"
+    kind === "maintenance"
       ? `🔧 ${room.maintenance_note?.trim() || "Under repair"}`
     : kind === "blocked"
       ? `🎉 ${eventInfo?.eventName ?? "Event"} — ${eventInfo?.guestName ?? "Unassigned"}`
@@ -2257,7 +2261,7 @@ function AssignGuestDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>Assign guest — Room {block.room_number}</DialogTitle></DialogHeader>
         <div className="space-y-3">
-          <div><Label className="text-xs">Guest name</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div><Label className="text-xs">Guest name</Label><Input autoPersonName value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div><Label className="text-xs">Mobile</Label><Input value={mobile} onChange={(e) => setMobile(e.target.value)} /></div>
         </div>
         <DialogFooter>

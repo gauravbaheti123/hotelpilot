@@ -9,7 +9,7 @@ import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchInvoicePage, collectInvoicePages } from "@/lib/invoiceList";
+import { fetchInvoiceRowsPage, collectInvoicePages } from "@/lib/invoiceList";
 import { ListPagination } from "@/components/ListPagination";
 import { LIST_PAGE_SIZE, readListPage } from "@/lib/listPage";
 import { useCurrentProperty } from "@/hooks/use-property";
@@ -116,7 +116,6 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
   const [localPage, setLocalPage] = useState(1);
   const page = pageParam ?? localPage;
   const [total, setTotal] = useState(0);
-  const [totals, setTotals] = useState({ billed: 0, paid: 0, balance: 0 });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [localQuery, setLocalQuery] = useState(billParam ?? "");
@@ -202,16 +201,16 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
     if (!propertyId) { setRows([]); setSegRows([]); setLoading(false); return; }
     setLoading(true); setLoadError(false); setRows([]); setSegRows([]);
     try {
-      const result = await fetchInvoicePage<Row>(filters, page);
+      const result = await fetchInvoiceRowsPage<Row>(filters, page);
       if (version !== requestVersion.current) return;
       const lastPage = Math.max(1, Math.ceil(result.total / LIST_PAGE_SIZE));
       if (page > lastPage) { setPage(lastPage); return; }
-      setTotal(Number(result.total)); setTotals(result.totals);
+      setTotal(Number(result.total));
       if (segTab === "lodge") setRows(result.rows);
       else setSegRows(result.rows as unknown as typeof segRows);
     } catch (error) {
       if (version !== requestVersion.current) return;
-      setLoadError(true); setTotal(0); setTotals({ billed: 0, paid: 0, balance: 0 });
+      setLoadError(true); setTotal(0);
       toastError(error, "Failed to load invoices");
     } finally { if (version === requestVersion.current) setLoading(false); }
   };
@@ -393,7 +392,7 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
 
   async function exportAudit() {
     try {
-    const allRows = await collectInvoicePages<Row>((p) => fetchInvoicePage<Row>({ ...filters, segment: "lodge" }, p));
+    const allRows = await collectInvoicePages<Row>(async (p) => ({ ...await fetchInvoiceRowsPage<Row>({ ...filters, segment: "lodge" }, p), totals: { billed: 0, paid: 0, balance: 0 } }));
     const allAudit = await collectInvoicePages<(typeof auditRows)[number]>(async (p) => {
       const result = await readListPage<(typeof auditRows)[number]>(p, (from, to) => supabase.from("activity_log")
         .select("id,created_at,user_name,action_type,reference_label,details", { count: "exact" })
@@ -516,9 +515,6 @@ export function InvoiceListPanel({ seg: segParam, bill: billParam, pullToRefresh
             <FileSpreadsheet className="h-4 w-4 mr-1" /> Export (Excel)
           </Button>
         )}
-      </div>
-      <div className="flex flex-wrap gap-4 text-sm mb-3" aria-label="Full filtered invoice totals">
-        <span>Billed {inr(totals.billed)}</span><span>Paid {inr(totals.paid)}</span><span>Balance {inr(totals.balance)}</span>
       </div>
       {loading && <p role="status" className="p-4 text-sm text-muted-foreground">Loading invoices…</p>}
       {loadError && <div role="alert" className="p-4 text-sm">Unable to load invoices. <Button variant="outline" onClick={load}>Retry</Button></div>}

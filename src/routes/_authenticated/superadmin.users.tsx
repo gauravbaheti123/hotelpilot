@@ -27,7 +27,7 @@ import { reportQueryError } from "@/lib/queryError";
 import { toastError } from "@/lib/errorMessage";
 
 export const Route = createFileRoute("/_authenticated/superadmin/users")({
-  head: () => ({ meta: [{ title: "User Management — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "User Management \u2014 HotelPilot" }, { name: "description", content: "Manage user management in HotelPilot." }, { property: "og:title", content: "User Management \u2014 HotelPilot" }, { property: "og:description", content: "Manage user management in HotelPilot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: UsersPage,
 });
 
@@ -388,7 +388,7 @@ function UsersPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Create Staff User</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div><Label>Full name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+            <div><Label>Full name</Label><Input autoPersonName value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
             <div><Label>Email (login)</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
             <div>
               <Label>Temporary password</Label>

@@ -73,7 +73,7 @@ import { Input as TextInput } from "@/components/ui/input";
 import { reportQueryError } from "@/lib/queryError";
 import { toastError } from "@/lib/errorMessage";
 export const Route = createFileRoute("/_authenticated/banquet/event/$id")({
-  head: () => ({ meta: [{ title: "Banquet Event — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "Banquet Event \u2014 HotelPilot" }, { name: "description", content: "Manage banquet event in HotelPilot." }, { property: "og:title", content: "Banquet Event \u2014 HotelPilot" }, { property: "og:description", content: "Manage banquet event in HotelPilot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => (
     <RequirePermission module="banquet">
       <BanquetEventPage />
@@ -750,6 +750,7 @@ function BanquetEventPage() {
                 <div className="space-y-1.5">
                   <Label className="text-xs">Name *</Label>
                   <Input
+                    autoPersonName
                     value={host.name}
                     disabled={!editable}
                     onChange={(e) => setHost({ ...host, name: e.target.value })}
@@ -1207,7 +1208,7 @@ function BanquetEventPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Guest name (optional)</Label>
-                  <Input value={addGuestName} onChange={(e) => setAddGuestName(e.target.value)} />
+                  <Input autoPersonName value={addGuestName} onChange={(e) => setAddGuestName(e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Guest mobile (optional)</Label>

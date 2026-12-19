@@ -208,7 +208,6 @@ export function StepBillTo({ propertyId, value, onChange }: Props) {
             <div className="space-y-1.5 sm:col-span-2">
               <Label>Name *</Label>
               <Input
-                autoTitleCase
                 value={value.name}
                 onChange={(e) => onChange({ name: e.target.value })}
                 placeholder="Company or party name"

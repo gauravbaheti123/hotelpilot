@@ -110,7 +110,7 @@ export function ProfileDialog({
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+            <Input autoPersonName value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">New password (optional)</Label>

@@ -85,6 +85,7 @@ export function GuestSearchInput({
   return (
     <div ref={wrapRef} className="relative">
       <Input
+        autoPersonName
         value={value}
         disabled={disabled}
         placeholder={placeholder ?? "Search or add guest"}
