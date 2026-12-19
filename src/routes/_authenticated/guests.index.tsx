@@ -204,12 +204,7 @@ function GuestsListPage() {
     })();
   }, [propertyId, fetchPage, page]);
 
-  /**
-   * Pull-to-refresh (native shell only). This list is virtualized with
-   * infinite scroll, so the refresh must collapse back to page 0 rather than
-   * refetch on top of the accumulated rows — otherwise the user keeps every
-   * previously loaded page plus a stale scroll offset.
-   */
+  /** Pull-to-refresh keeps the current numbered page and its matching count. */
   useRegisterRefresh(async () => {
     if (!propertyId) return;
     try {
