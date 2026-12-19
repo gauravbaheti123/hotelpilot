@@ -9,7 +9,7 @@ import { useCurrentProperty } from "@/hooks/use-property";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/billing/companies")({
-  head: () => ({ meta: [{ title: "Billing Companies — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "Billing Companies \u2014 HotelPilot" }, { name: "description", content: "Manage billing companies in HotelPilot." }, { property: "og:title", content: "Billing Companies \u2014 HotelPilot" }, { property: "og:description", content: "Manage billing companies in HotelPilot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => (
     <RequirePermission module="invoices"><BillingCompaniesPage /></RequirePermission>
   ),
@@ -49,7 +49,7 @@ interface Co {
 const fields: FieldDef[] = [
   { name: "name", label: "Company name", type: "text", required: true, colSpan: 2 },
   { name: "gstin", label: "GSTIN (15 chars, optional)", type: "text" },
-  { name: "contact_person", label: "Contact person", type: "text" },
+  { name: "contact_person", label: "Contact person", type: "text", personName: true },
   { name: "phone", label: "Phone", type: "text" },
   { name: "email", label: "Email", type: "text" },
   { name: "address", label: "Address Line", type: "textarea", colSpan: 2 },

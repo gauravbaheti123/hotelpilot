@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/comms/new")({
     booking_id: typeof s.booking_id === "string" ? s.booking_id : undefined,
     guest_id: typeof s.guest_id === "string" ? s.guest_id : undefined,
   }),
-  head: () => ({ meta: [{ title: "New Message — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "New Message \u2014 HotelPilot" }, { name: "description", content: "Manage new message in HotelPilot." }, { property: "og:title", content: "New Message \u2014 HotelPilot" }, { property: "og:description", content: "Manage new message in HotelPilot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => (<RequirePermission module="communications"><NewCommPage /></RequirePermission>),
 });
 
@@ -209,7 +209,7 @@ function NewCommPage() {
               </div>
               <div className="space-y-2">
                 <Label>Recipient name</Label>
-                <Input value={form.recipient_name} onChange={(e) => setForm((f) => ({ ...f, recipient_name: e.target.value }))} />
+                <Input autoPersonName value={form.recipient_name} onChange={(e) => setForm((f) => ({ ...f, recipient_name: e.target.value }))} />
               </div>
             </div>
 

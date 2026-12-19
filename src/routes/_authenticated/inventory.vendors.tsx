@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 
 import { RequirePermission } from "@/components/RequirePermission";
 export const Route = createFileRoute("/_authenticated/inventory/vendors")({
-  head: () => ({ meta: [{ title: "Vendors — HotelPilot" }] }),
+  head: () => ({ meta: [{ title: "Vendors \u2014 HotelPilot" }, { name: "description", content: "Manage vendors in HotelPilot." }, { property: "og:title", content: "Vendors \u2014 HotelPilot" }, { property: "og:description", content: "Manage vendors in HotelPilot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => (<RequirePermission module="inventory"><VendorsPage /></RequirePermission>),
 });
 
@@ -21,7 +21,7 @@ interface Vendor {
 
 const fields: FieldDef[] = [
   { name: "name", label: "Vendor name", type: "text", required: true, colSpan: 2, titleCase: true },
-  { name: "contact_person", label: "Contact person", type: "text" },
+  { name: "contact_person", label: "Contact person", type: "text", personName: true },
   { name: "mobile", label: "Mobile", type: "text" },
   { name: "email", label: "Email", type: "text" },
   { name: "gstin", label: "GSTIN", type: "text" },

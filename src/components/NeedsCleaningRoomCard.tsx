@@ -30,7 +30,10 @@ export function NeedsCleaningRoomCard({ roomNumber, onPick }: {
                 timer.current = setTimeout(() => { longPressed.current = true; setOpen(true); }, 500);
               }
             }}
-            onPointerUp={clearPress} onPointerCancel={clearPress} onPointerLeave={clearPress}
+            onPointerUp={clearPress}
+            onPointerCancel={() => { clearPress(); setOpen(false); }}
+            onPointerLeave={() => { clearPress(); setOpen(false); }}
+            onBlur={() => setOpen(false)}
           >
             <div className="flex min-h-0 min-w-0 flex-1 flex-col px-2 pt-1.5 pb-1">
               <div className="flex min-w-0 items-start justify-between gap-1.5">

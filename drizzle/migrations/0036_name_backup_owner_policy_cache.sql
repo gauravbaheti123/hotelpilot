@@ -1,0 +1,1 @@
+ALTER POLICY "Owners can inspect name backups" ON public.hp_person_name_backups USING((select public.is_owner_or_super((select auth.uid()))));

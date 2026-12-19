@@ -12,10 +12,11 @@
 - [x] Dashboard refresh and QZ retries left unchanged as requested.
 
 # Current four-task request
-- [x] Room 209: read-only booking/room/bill/payment/audit inspection. Paid ₹6,311 and previously numbered; no deletion permitted.
-- [ ] Room 209: confirmed dummy booking/payment. Owner-authorized cancellation/void, no refund, reason "Dummy entry"; clean/available, no bill-number reuse, before/after verification.
-- [ ] Person names: shared formatter, all person-name inputs, save-time triggers and regression tests.
-- [ ] Old names: preview shown; user approved direct cleanup with reversible backup of old names. Preserve issued invoice names.
-- [ ] Dashboard Rooms: needs-cleaning card only, cream SVG broom and accessible hover/long-press tooltip.
-- [ ] Invoices: hide summary and use count-only paging without unused monetary aggregates.
-- [ ] Checks: tests, compilation, browser checks, review and commit.
+- [x] Room 209: audited dummy cancellation and payment deletion, no refund. Room vacant/clean; original assigned number retained on zero-value voided folio. Food and dummy-only master bills neutralized, event assignment removed, dummy guest hidden.
+- [x] Database verification: no current occupant or active target stay; no payment; cash reduced exactly ₹6,311; unrelated rooms/bookings/billing records and numbering counters unchanged within correction transaction.
+- [x] Person names: shared formatter, person-only inputs and save-time triggers including contacts; deliberate owner name edits only, preserving untouched issued invoice snapshots.
+- [x] Historical cleanup: 2,820 guest names backed up and corrected; zero eligible open-booking host changes. Billing records verified unchanged by cleanup.
+- [x] Dashboard Rooms: cream SVG broom, no printed state text, accessible hover/long-press tooltip; fixed foreground contrast and tooltip close behaviour. Other states unchanged.
+- [x] Invoices: no summary, count-only pages; original full-total helper retained, pagination/search/filters and complete Excel export verified.
+- [x] Verification: 42 tests, compilation, live Room 209 and save-trigger checks, isolated card/search/export checks; review findings fixed. Temporary test assignments removed.
+- [x] Undo Checkout explained only; function left unchanged as explicitly requested.

@@ -1,8 +1,8 @@
 # Old-name cleanup preview
 
-Read-only inspection on 19 December 2026: **2,837 non-wiped guest-master rows** would change. **0 eligible open-booking host names** would change. No historical cleanup has run.
+Read-only inspection on 19 December 2026: **2,837 non-wiped guest-master rows** would change. **0 eligible open-booking host names** would change. The preview was shown before cleanup. After the punctuation correction and a fresh count, the approved cleanup backed up and changed **2,820 guest names**; **0 open-booking host names** changed. All saved names matched the backup's new values. Folios, payments, Food/Laundry bills and number counters were verified unchanged during cleanup.
 
-Only guest-master names and hosts on reserved/checked-in bookings without a numbered or settled folio are eligible. No company, folio or segment-bill snapshot, bill number, charge, payment or audit-log entry will be updated by the cleanup. Names below are real preview results, not invented examples. Counts will be checked again before any approved update.
+Only guest-master names and hosts on reserved/checked-in bookings without a numbered or settled folio are eligible. No company, folio or segment-bill snapshot, bill number, charge, payment or audit-log entry will be updated by the cleanup. Names below are real preview results, not invented examples. Counts were checked again immediately before the approved update.
 
 | Before | After |
 |---|---|

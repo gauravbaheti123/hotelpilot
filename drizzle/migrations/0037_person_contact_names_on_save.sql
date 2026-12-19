@@ -1,0 +1,3 @@
+CREATE TRIGGER hp_billing_company_contact_name BEFORE INSERT OR UPDATE OF contact_person ON public.billing_companies FOR EACH ROW EXECUTE FUNCTION public.hp_normalize_person_columns('contact_person');
+CREATE TRIGGER hp_vendor_contact_name BEFORE INSERT OR UPDATE OF contact_person ON public.vendors FOR EACH ROW EXECUTE FUNCTION public.hp_normalize_person_columns('contact_person');
+CREATE TRIGGER hp_communication_person_name BEFORE INSERT OR UPDATE OF recipient_name ON public.communications FOR EACH ROW EXECUTE FUNCTION public.hp_normalize_person_columns('recipient_name');
