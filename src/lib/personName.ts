@@ -12,3 +12,8 @@ export function normalizePersonName(value: string): string {
     }).join("-");
   }).join(" ");
 }
+
+/** An issued invoice snapshot changes only when its name was explicitly edited. */
+export function personNameCorrection(original: string, draft: string, explicitlyEdited: boolean): string {
+  return explicitlyEdited ? normalizePersonName(draft) : original;
+}

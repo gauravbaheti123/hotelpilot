@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { normalizePersonName } from "@/lib/personName";
+import { normalizePersonName, personNameCorrection } from "@/lib/personName";
 
 describe("person-name normalization", () => {
+  it("preserves an issued invoice name on focus/blur without explicit edits", () => {
+    expect(personNameCorrection("ANAND KUMAR", "ANAND KUMAR", false)).toBe("ANAND KUMAR");
+  });
+  it("normalizes a deliberate owner name correction", () => {
+    expect(personNameCorrection("ANAND KUMAR", "v.s. mcDONALD", true)).toBe("V.S. McDonald");
+  });
   it.each([
     ["anand KUMAR singh", "Anand Kumar Singh"],
     ["  anand   KUMAR\n singh  ", "Anand Kumar Singh"],

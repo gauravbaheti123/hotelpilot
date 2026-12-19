@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 /** Only the dashboard's unoccupied needs-cleaning state uses this card. */
-export function NeedsCleaningRoomCard({ roomNumber, numberColor, onPick }: {
-  roomNumber: string; numberColor: string; onPick: () => void;
+export function NeedsCleaningRoomCard({ roomNumber, onPick }: {
+  roomNumber: string; onPick: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -34,7 +34,7 @@ export function NeedsCleaningRoomCard({ roomNumber, numberColor, onPick }: {
           >
             <div className="flex min-h-0 min-w-0 flex-1 flex-col px-2 pt-1.5 pb-1">
               <div className="flex min-w-0 items-start justify-between gap-1.5">
-                <span className="truncate" style={{ color: numberColor, fontSize: 20, fontWeight: 700, lineHeight: 1 }}>{roomNumber}</span>
+                <span className="truncate text-room-cleaning-foreground" style={{ fontSize: 20, fontWeight: 700, lineHeight: 1 }}>{roomNumber}</span>
               </div>
               <svg aria-hidden="true" viewBox="0 0 88 80" className="mx-auto my-auto h-16 w-[72px]" fill="none">
                 <ellipse cx="47" cy="72" rx="24" ry="4" fill="#DACDB0" opacity=".35" />

@@ -33,6 +33,7 @@
   --color-background: var(--background);
   --color-room-cleaning: #fff7e8;
   --color-room-cleaning-border: #e8d9bd;
+  --color-room-cleaning-foreground: #854d0e;
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);

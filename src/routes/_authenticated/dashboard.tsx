@@ -1704,7 +1704,7 @@ const RoomCard = memo(function RoomCard({
   }
 
   if (kind === "dirty") {
-    return <NeedsCleaningRoomCard roomNumber={room.room_number} numberColor={meta.fg} onPick={onPick} />;
+    return <NeedsCleaningRoomCard roomNumber={room.room_number} onPick={onPick} />;
   }
 
   const isCompact = kind !== "occupied";

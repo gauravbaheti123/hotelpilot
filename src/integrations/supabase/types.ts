@@ -2755,6 +2755,40 @@ export type Database = {
           },
         ]
       }
+      hp_person_name_backups: {
+        Row: {
+          batch_id: string
+          column_name: string
+          created_at: string
+          id: string
+          new_value: string | null
+          old_value: string | null
+          record_id: string
+          source_table: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          column_name: string
+          created_at?: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          record_id: string
+          source_table: string
+        }
+        Update: {
+          batch_id?: string
+          column_name?: string
+          created_at?: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          record_id?: string
+          source_table?: string
+        }
+        Relationships: []
+      }
       inventory_items: {
         Row: {
           category: string

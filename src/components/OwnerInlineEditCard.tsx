@@ -1,3 +1,4 @@
+import { normalizePersonName, personNameCorrection } from "@/lib/personName";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -60,6 +61,7 @@ export function OwnerInlineEditCard({
   const [reason, setReason] = useState("");
 
   const [name, setName] = useState(guestName);
+  const [nameEdited, setNameEdited] = useState(false);
   const [roomId, setRoomId] = useState<string>("");
   const [categoryId, setCategoryId] = useState<string>("");
   const [checkIn, setCheckIn] = useState<string>("");
@@ -96,6 +98,7 @@ export function OwnerInlineEditCard({
   const resetFromProps = useCallback(async () => {
     const { guestName: gn, guestCompany: gc, guestGstin: gg, stayRow: row, adults: ad, children: ch } = propsRef.current;
     setName(gn);
+    setNameEdited(false);
     setCompany(gc ?? "");
     setGstin(gg ?? "");
     setPaxAdults(String(ad ?? 1));
@@ -149,7 +152,8 @@ export function OwnerInlineEditCard({
   // dashboard, so the field is locked and the server rejects it too.
   const stayInHouse = originActual.out === "";
 
-  const dirtyName = name.trim() !== (guestName ?? "").trim();
+  const correctedName = personNameCorrection(guestName, name, nameEdited);
+  const dirtyName = correctedName.trim() !== (guestName ?? "").trim();
   const dirtyStay = useMemo(
     () =>
       !!stayRow &&
@@ -177,12 +181,12 @@ export function OwnerInlineEditCard({
       if (dirtyName) {
         if (!guestId) throw new Error("Guest record not found for this booking");
         const { error } = await supabase.rpc("owner_update_guest_name" as any, {
-          _guest_id: guestId, _name: name.trim(), _reason: reason.trim(),
+          _guest_id: guestId, _name: correctedName, _reason: reason.trim(),
         } as any);
         if (error) throw error;
         // Keep this bill's frozen name in step with the correction (only this bill).
         const { error: fnErr } = await supabase.rpc("set_folio_guest_name" as any, {
-          _folio_id: folioId, _name: name.trim(),
+          _folio_id: folioId, _name: correctedName,
         } as any);
         if (fnErr) throw fnErr;
       }
@@ -290,7 +294,7 @@ export function OwnerInlineEditCard({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label className="text-xs">Guest Name</Label>
-            <Input autoPersonName className="h-9" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input className="h-9" value={name} onChange={(e) => { setNameEdited(true); setName(e.target.value); }} onBlur={() => { if (nameEdited) setName(normalizePersonName(name)); }} />
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Room</Label>

@@ -13,9 +13,9 @@
 
 # Current four-task request
 - [x] Room 209: read-only booking/room/bill/payment/audit inspection. Paid ₹6,311 and previously numbered; no deletion permitted.
-- [ ] Room 209: release or cancel/refund using owner-authorized, reason-required path; waiting for the user's choice. Preserve assigned numbers.
+- [ ] Room 209: confirmed dummy booking/payment. Owner-authorized cancellation/void, no refund, reason "Dummy entry"; clean/available, no bill-number reuse, before/after verification.
 - [ ] Person names: shared formatter, all person-name inputs, save-time triggers and regression tests.
-- [ ] Old names: show ~20 samples and count; bulk cleanup waits for confirmation of preview.
+- [ ] Old names: preview shown; user approved direct cleanup with reversible backup of old names. Preserve issued invoice names.
 - [ ] Dashboard Rooms: needs-cleaning card only, cream SVG broom and accessible hover/long-press tooltip.
 - [ ] Invoices: hide summary and use count-only paging without unused monetary aggregates.
 - [ ] Checks: tests, compilation, browser checks, review and commit.
