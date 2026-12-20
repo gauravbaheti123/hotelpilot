@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -153,12 +153,6 @@ function PayrollPage() {
     load();
   }
 
-  const totals = useMemo(() => ({
-    gross: rows.reduce((s, r) => s + Number(r.gross_salary), 0),
-    net: rows.reduce((s, r) => s + Number(r.net_pay), 0),
-    paid: rows.filter((r) => r.status === "paid").reduce((s, r) => s + Number(r.net_pay), 0),
-  }), [rows]);
-
   if (!propertyId) return <AppShell title="Payroll"><EmptyPropertyState /></AppShell>;
 
   return (
@@ -179,21 +173,6 @@ function PayrollPage() {
               {generating ? "Generating…" : "Generate from attendance"}
             </Button>
           </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Card><CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Gross</div>
-            <div className="text-2xl font-semibold">₹{totals.gross.toFixed(2)}</div>
-          </CardContent></Card>
-          <Card><CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Net Payable</div>
-            <div className="text-2xl font-semibold">₹{totals.net.toFixed(2)}</div>
-          </CardContent></Card>
-          <Card><CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Paid</div>
-            <div className="text-2xl font-semibold text-green-600">₹{totals.paid.toFixed(2)}</div>
-          </CardContent></Card>
         </div>
 
         <Card><CardContent className="pt-6">

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { fetchBookingPage } from "@/lib/bookingList";
+import { fetchBookingRowsPage } from "@/lib/bookingList";
 import { ListPagination } from "@/components/ListPagination";
 import { LIST_PAGE_SIZE } from "@/lib/listPage";
 import { AppShell } from "@/components/AppShell";
@@ -66,7 +66,6 @@ function BookingsPage() {
   const debouncedSearch = state.q ?? "";
   const [search, setSearch] = useState(debouncedSearch);
   const [total, setTotal] = useState(0);
-  const [totals, setTotals] = useState({ billed: 0, paid: 0, balance: 0 });
   const [failed, setFailed] = useState(false);
   const version = useRef(0);
   const setStatus = (value: string) => { void navigate({ search: (prev) => ({ ...prev, status: value, page: 1 }) }); };
@@ -81,12 +80,12 @@ function BookingsPage() {
     if (!current) return;
     setLoading(true); setFailed(false); setRows([]);
     try {
-      const result = await fetchBookingPage<BookingRow>(current.id,false,debouncedSearch,status,page);
+      const result = await fetchBookingRowsPage<BookingRow>(current.id,false,debouncedSearch,status,page);
       if (request !== version.current) return;
       const last = Math.max(1,Math.ceil(result.total / LIST_PAGE_SIZE));
       if (page > last) { void navigate({ search: (prev) => ({ ...prev, page: last }) }); return; }
-      setRows(result.rows); setTotal(result.total); setTotals(result.totals);
-    } catch (error) { if (request === version.current) { setFailed(true); setTotal(0); setTotals({ billed: 0, paid: 0, balance: 0 }); toastError(error); } }
+      setRows(result.rows); setTotal(result.total);
+    } catch (error) { if (request === version.current) { setFailed(true); setTotal(0); toastError(error); } }
     finally { if (request === version.current) setLoading(false); }
   }
   useEffect(() => { void load(); return () => { version.current++; }; }, [current?.id,status,debouncedSearch,page]);
@@ -124,7 +123,6 @@ function BookingsPage() {
           </Button>
         </div>
 
-        <div className="flex flex-wrap gap-4 text-sm" aria-label="Full filtered booking totals"><span>Total ₹{Number(totals.billed).toLocaleString("en-IN")}</span><span>Advance ₹{Number(totals.paid).toLocaleString("en-IN")}</span><span>Balance ₹{Number(totals.balance).toLocaleString("en-IN")}</span></div>
         <Card>
           <CardContent className="pt-6">
             {loading ? (

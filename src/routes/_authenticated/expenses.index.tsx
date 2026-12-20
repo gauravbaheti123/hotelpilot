@@ -91,12 +91,6 @@ function ExpensesPage() {
     );
   }, [rows, q]);
 
-  const total = filtered.reduce((s, r) => s + Number(r.amount), 0);
-  const byMode = PAYMENT_MODES.reduce<Record<PaymentMode, number>>((acc, m) => {
-    acc[m] = filtered.filter((r) => r.payment_mode === m).reduce((s, r) => s + Number(r.amount), 0);
-    return acc;
-  }, { cash: 0, card: 0, upi: 0, bank: 0 });
-
   async function remove(id: string) {
     if (!confirm("Delete this expense?")) return;
     const prev = rows.find((r) => r.id === id);
@@ -127,20 +121,6 @@ function ExpensesPage() {
   return (
     <AppShell title="Expenses">
       <div className="space-y-4 max-w-6xl">
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <Card><CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Total</div>
-            <div className="text-2xl font-semibold">₹{total.toFixed(2)}</div>
-            <div className="text-[10px] text-muted-foreground">{filtered.length} entries</div>
-          </CardContent></Card>
-          {PAYMENT_MODES.map((m) => (
-            <Card key={m}><CardContent className="pt-4">
-              <div className="text-xs text-muted-foreground">{PAYMENT_MODE_LABEL[m]}</div>
-              <div className="text-xl font-semibold">₹{byMode[m].toFixed(2)}</div>
-            </CardContent></Card>
-          ))}
-        </div>
-
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
             <div className="text-[10px] uppercase text-muted-foreground">From</div>

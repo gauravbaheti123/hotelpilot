@@ -479,11 +479,6 @@ function RestaurantPage() {
     }
     return Array.from(m.entries()).sort((a, b) => b[0].localeCompare(a[0]));
   }, [unsettledPayables]);
-  const totalPayable = useMemo(
-    () => unsettledPayables.reduce((s, p) => s + Number(p.amount), 0),
-    [unsettledPayables],
-  );
-
   async function settlePayables() {
     if (!current || settleIds.length === 0) return;
     const upd = await (supabase as any).from("restaurant_payables").update({
@@ -608,11 +603,6 @@ function RestaurantPage() {
   const activeRows = useMemo(() => monthRows.filter((c) => !c.is_settled), [monthRows]);
   const totalActive = useMemo(() => activeRows.reduce((s, r) => s + Number(r.amount), 0), [activeRows]);
   const totalMonth = useMemo(() => monthRows.reduce((s, r) => s + Number(r.amount), 0), [monthRows]);
-  const totalSettled = useMemo(
-    () => monthRows.filter((r) => r.is_settled).reduce((s, r) => s + Number(r.amount), 0),
-    [monthRows],
-  );
-
   const restInvoiceNum = typeof restInvoice === "number" ? restInvoice : Number(restInvoice || 0);
   const difference = restInvoiceNum - totalActive;
 
@@ -634,16 +624,6 @@ function RestaurantPage() {
     ),
     [monthRows, monthDirect, outletName],
   );
-  const outletSettled = useMemo(
-    () => groupByOutlet(
-      [
-        ...monthRows.filter((r) => r.is_settled).map((r) => ({ n: UNASSIGNED, a: Number(r.amount) })),
-        ...monthDirect.filter((c) => c.is_settled).map((c) => ({ n: outletName(c.outlet_id), a: Number(c.amount) })),
-      ],
-      (r) => r.n, (r) => r.a,
-    ),
-    [monthRows, monthDirect, outletName],
-  );
   const outletOutstanding = useMemo(
     () => groupByOutlet(
       [
@@ -654,15 +634,6 @@ function RestaurantPage() {
     ),
     [activeRows, monthDirect, outletName],
   );
-  const outletDirectAll = useMemo(
-    () => groupByOutlet(directCharges, (c) => outletName(c.outlet_id), (c) => Number(c.amount)),
-    [directCharges, outletName],
-  );
-  const outletPayableAll = useMemo(
-    () => groupByOutlet(unsettledPayables, payableOutlet, (p) => Number(p.amount)),
-    [unsettledPayables, payableOutlet],
-  );
-
   async function settle() {
     if (!current) return;
     if (activeRows.length === 0) return toast.error("No outstanding credits to settle");
@@ -764,28 +735,6 @@ function RestaurantPage() {
   return (
     <AppShell title="Restaurant Billing">
       <div className="p-4 space-y-4 max-w-6xl">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Card><CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Total Food Orders</div>
-            <div className="text-2xl font-semibold">{monthRows.length}</div>
-            <div className="text-[10px] text-muted-foreground">{MONTHS[month - 1]} {year}</div>
-          </CardContent></Card>
-          <Card><CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Total Amount</div>
-            <div className="text-2xl font-semibold">₹{totalMonth.toLocaleString()}</div>
-            <OutletBreakdown parts={outletTotalAmount} className="mt-1" />
-          </CardContent></Card>
-          <Card><CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Settled</div>
-            <div className="text-2xl font-semibold text-emerald-600">₹{totalSettled.toLocaleString()}</div>
-            <OutletBreakdown parts={outletSettled} className="mt-1" />
-          </CardContent></Card>
-          <Card><CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Outstanding</div>
-            <div className={`text-2xl font-semibold ${totalActive > 0 ? "text-destructive" : ""}`}>₹{totalActive.toLocaleString()}</div>
-            <OutletBreakdown parts={outletOutstanding} className="mt-1" />
-          </CardContent></Card>
-        </div>
         <Tabs defaultValue="direct">
           <TabsList>
             <TabsTrigger value="active">Active Credits</TabsTrigger>
@@ -799,10 +748,7 @@ function RestaurantPage() {
               <CardHeader>
                 <CardTitle className="flex flex-wrap items-center justify-between gap-2">
                   <span>Active Restaurant Credits ({MONTHS[month - 1]} {year})</span>
-                  <span className="text-sm font-normal text-muted-foreground text-right">
-                    Total outstanding this month: <span className="font-semibold text-foreground">₹{totalActive.toLocaleString()}</span>
-                    <OutletBreakdown parts={outletOutstanding} className="justify-end mt-0.5" />
-                  </span>
+
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -976,7 +922,6 @@ function RestaurantPage() {
                     <Plus className="h-4 w-4 mr-1" /> Post Restaurant Charge
                   </Button>
                 </CardTitle>
-                <OutletBreakdown parts={outletDirectAll} className="mt-1" />
               </CardHeader>
               <CardContent>
                 <Table>
@@ -1047,35 +992,30 @@ function RestaurantPage() {
               <CardHeader>
                 <CardTitle className="flex flex-wrap items-center justify-between gap-2">
                   <span>Owed to Restaurant (Direct Charges)</span>
-                  <span className="text-sm font-normal">
-                    Total outstanding: <span className="font-bold text-destructive">₹{totalPayable.toLocaleString()}</span>
-                  </span>
+
                 </CardTitle>
-                <OutletBreakdown parts={outletPayableAll} className="mt-1" />
               </CardHeader>
               <CardContent className="space-y-4">
                 {payablesByMonth.length === 0 && (
                   <div className="text-sm text-muted-foreground text-center py-6">No outstanding payables</div>
                 )}
                 {payablesByMonth.map(([ym, rows]) => {
-                  const total = rows.reduce((s, p) => s + Number(p.amount), 0);
                   const ids = rows.map((r) => r.id);
-                  const byOutlet = groupByOutlet(rows, payableOutlet, (p) => Number(p.amount));
+                  const outletNames = Array.from(new Set(rows.map(payableOutlet)));
                   return (
                     <div key={ym} className="border rounded-md p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <div>
-                          <div className="font-medium">{ym} · {rows.length} entries · ₹{total.toLocaleString()}</div>
-                          <OutletBreakdown parts={byOutlet} className="mt-0.5" />
+                          <div className="font-medium">{ym} · {rows.length} entries</div>
                         </div>
                         <Button size="sm" variant="outline" onClick={() => { setSettleIds(ids); setSettleOpen(true); }}>
                           Mark as Settled
                         </Button>
                       </div>
-                      {byOutlet.map(([oname, osum]) => (
+                      {outletNames.map((oname) => (
                         <div key={oname} className="mb-2">
                           <div className="text-xs font-medium text-muted-foreground px-1 py-1">
-                            {oname} · ₹{osum.toLocaleString()}
+                            {oname}
                           </div>
                           <Table>
                             <TableHeader><TableRow>

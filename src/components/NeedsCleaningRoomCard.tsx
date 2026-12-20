@@ -39,7 +39,7 @@ export function NeedsCleaningRoomCard({ roomNumber, onPick }: {
               <div className="flex min-w-0 items-start justify-between gap-1.5">
                 <span className="truncate text-room-cleaning-foreground" style={{ fontSize: 20, fontWeight: 700, lineHeight: 1 }}>{roomNumber}</span>
               </div>
-              <svg aria-hidden="true" viewBox="0 0 88 80" className="mx-auto my-auto h-16 w-[72px]" fill="none">
+              <svg aria-hidden="true" viewBox="0 0 88 80" className="mx-auto my-auto h-14 w-[63px] opacity-70" fill="none">
                 <ellipse cx="47" cy="72" rx="24" ry="4" fill="#DACDB0" opacity=".35" />
                 <path d="M59 9 40 47" stroke="#795640" strokeWidth="8" strokeLinecap="round" />
                 <path d="M59 9 40 47" stroke="#BA8962" strokeWidth="4" strokeLinecap="round" />

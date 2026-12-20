@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentProperty } from "@/hooks/use-property";
 import { useAuth } from "@/hooks/use-auth";
@@ -90,12 +90,6 @@ function PettyCashPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const pending = useMemo(() => rows.filter((r) => !r.handover_id), [rows]);
-  const pendingNet = useMemo(
-    () => pending.reduce((s, r) => s + pettySign(r.entry_type) * r.amount, 0),
-    [pending],
-  );
-
   function openDialog(t: PettyCashType) {
     setDialogType(t);
     setAmount("");
@@ -160,12 +154,7 @@ function PettyCashPage() {
                   </Button>
                 </>
               )}
-              <div className="ml-auto text-sm">
-                <span className="text-muted-foreground mr-2">Pending for next handover:</span>
-                <span className="font-semibold tabular-nums">
-                  {(pendingNet > 0 ? "+" : "") + fmtINR(pendingNet)}
-                </span>
-              </div>
+
             </div>
             <p className="text-xs text-muted-foreground">
               Cash In (top-up from safe/owner) and Cash Out (withdrawal/deposit) feed straight into the

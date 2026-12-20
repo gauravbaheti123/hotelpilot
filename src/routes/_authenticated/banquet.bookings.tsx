@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { logActivity, userDisplayName } from "@/lib/activityLog";
 import { deleteEventBooking, type EventRow } from "@/lib/banquetEvent";
 
-import { fetchBookingPage } from "@/lib/bookingList";
+import { fetchBookingRowsPage } from "@/lib/bookingList";
 import { ListPagination } from "@/components/ListPagination";
 import { LIST_PAGE_SIZE } from "@/lib/listPage";
 import { RequirePermission } from "@/components/RequirePermission";
@@ -50,7 +50,6 @@ function BanquetBookingsPage() {
   const term = state.q ?? "";
   const [q, setQ] = useState(term);
   const [total, setTotal] = useState(0);
-  const [totals, setTotals] = useState({ billed: 0, paid: 0, balance: 0 });
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const version = useRef(0);
@@ -71,12 +70,12 @@ function BanquetBookingsPage() {
     if (!propertyId) return;
     setLoading(true); setFailed(false); setRows([]);
     try {
-      const result = await fetchBookingPage<Row>(propertyId,true,term,"",page);
+      const result = await fetchBookingRowsPage<Row>(propertyId,true,term,"",page);
       if (request !== version.current) return;
       const last = Math.max(1,Math.ceil(result.total / LIST_PAGE_SIZE));
       if (page > last) { void navigate({ search: (prev) => ({ ...prev,page: last }) }); return; }
-      setRows(result.rows); setTotal(result.total); setTotals(result.totals);
-    } catch (error) { if (request === version.current) { setFailed(true); setTotal(0); setTotals({ billed: 0, paid: 0, balance: 0 }); toastError(error,"Failed to load events"); } }
+      setRows(result.rows); setTotal(result.total);
+    } catch (error) { if (request === version.current) { setFailed(true); setTotal(0); toastError(error,"Failed to load events"); } }
     finally { if (request === version.current) setLoading(false); }
   };
   useEffect(() => { void load(); return () => { version.current++; }; }, [propertyId,term,page]);
@@ -180,7 +179,6 @@ function BanquetBookingsPage() {
         <div className="flex-1" />
         <Link to="/banquet/new"><Button size="sm"><PlusCircle className="h-4 w-4 mr-1" /> New event</Button></Link>
       </div>
-      <div className="flex flex-wrap gap-4 text-sm mb-3" aria-label="Full filtered event totals"><span>Total ₹{Number(totals.billed).toLocaleString("en-IN")}</span><span>Advance ₹{Number(totals.paid).toLocaleString("en-IN")}</span><span>Balance ₹{Number(totals.balance).toLocaleString("en-IN")}</span></div>
       {loading && <p role="status">Loading events…</p>}
       {failed && <p role="alert">Unable to load events. <Button onClick={load} variant="outline">Retry</Button></p>}
       <Card>

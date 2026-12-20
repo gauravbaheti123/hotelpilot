@@ -20,3 +20,9 @@
 - [x] Invoices: no summary, count-only pages; original full-total helper retained, pagination/search/filters and complete Excel export verified.
 - [x] Verification: 42 tests, compilation, live Room 209 and save-trigger checks, isolated card/search/export checks; review findings fixed. Temporary test assignments removed.
 - [x] Undo Checkout explained only; function left unchanged as explicitly requested.
+
+# Room card and list-summary styling request
+- [x] Room-tab card styling and popup sentence removal, preserving states and actions.
+- [x] Audit all list financial summaries and remove display and unused aggregation calls.
+- [x] Check laptop/tablet cards, tooltips, navigation, list paging and regression suite.
+- [x] 45 regression tests passed; browser checks used a temporary account with isolated network fixtures and no real record writes. Existing pending red contrast is preserved as requested (4.4:1 against default green); real-data RPC parity was not checked because read access cannot execute those functions.

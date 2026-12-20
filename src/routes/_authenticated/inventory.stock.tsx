@@ -68,17 +68,12 @@ function StockPage() {
     (r) => r.is_active && Number(r.current_stock) <= Number(r.reorder_level),
   ).length;
 
-  const totalValue = rows.reduce(
-    (sum, r) => sum + Number(r.current_stock) * Number(r.last_rate),
-    0,
-  );
-
   if (!propertyId) return <AppShell title="Current Stock"><EmptyPropertyState /></AppShell>;
 
   return (
     <AppShell title="Current Stock">
       <div className="space-y-4 max-w-6xl">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Card><CardContent className="pt-4">
             <div className="text-xs text-muted-foreground">Active items</div>
             <div className="text-2xl font-semibold">{rows.filter((r) => r.is_active).length}</div>
@@ -87,10 +82,7 @@ function StockPage() {
             <div className="text-xs text-muted-foreground">Low stock</div>
             <div className="text-2xl font-semibold text-destructive">{lowCount}</div>
           </CardContent></Card>
-          <Card><CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Inventory value</div>
-            <div className="text-2xl font-semibold">₹{totalValue.toFixed(2)}</div>
-          </CardContent></Card>
+
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

@@ -6792,6 +6792,16 @@ export type Database = {
         }
         Returns: Json
       }
+      hp_booking_list_rows_page: {
+        Args: {
+          _events?: boolean
+          _page?: number
+          _property_id: string
+          _q?: string
+          _status?: string
+        }
+        Returns: Json
+      }
       hp_invoice_list_page: {
         Args: {
           _audit?: boolean

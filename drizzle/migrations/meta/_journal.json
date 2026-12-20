@@ -267,6 +267,13 @@
       "when": 1797662126779,
       "tag": "0037_person_contact_names_on_save",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797745332940,
+      "tag": "0038_booking_count_only_list_pages",
+      "breakpoints": true
     }
   ]
 }

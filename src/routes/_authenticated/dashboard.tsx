@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback, useMemo, memo, useRef } from "react";
 import { AppShell } from "@/components/AppShell";
+import { MaintenanceRoomCard } from "@/components/MaintenanceRoomCard";
 import { NeedsCleaningRoomCard } from "@/components/NeedsCleaningRoomCard";
 import { useAuth } from "@/hooks/use-auth";
 import { useCurrentProperty } from "@/hooks/use-property";
@@ -1442,7 +1443,7 @@ function RoomGroups({
               {g.name} <span className="text-muted-foreground/60 font-normal">· {g.rooms.length}</span>
             </div>
           </div>
-          <div className="grid gap-2 grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 w-full">
+          <div className={segmentMode === "rooms" ? "grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(100%,145px),1fr))] w-full" : "grid gap-2 grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 w-full"}>
             {g.rooms.map((r) => (
               segmentMode !== "rooms" ? (
                 <SegmentRoomCard
@@ -1707,12 +1708,14 @@ const RoomCard = memo(function RoomCard({
     return <NeedsCleaningRoomCard roomNumber={room.room_number} onPick={onPick} />;
   }
 
+  if (kind === "maintenance") {
+    return <MaintenanceRoomCard roomNumber={room.room_number} note={room.maintenance_note ?? null} onPick={onPick} />;
+  }
+
   const isCompact = kind !== "occupied";
   const cardHeight = 118;
   const hintText =
-    kind === "maintenance"
-      ? `🔧 ${room.maintenance_note?.trim() || "Under repair"}`
-    : kind === "blocked"
+    kind === "blocked"
       ? `🎉 ${eventInfo?.eventName ?? "Event"} — ${eventInfo?.guestName ?? "Unassigned"}`
     : null;
 
@@ -1722,8 +1725,8 @@ const RoomCard = memo(function RoomCard({
       tabIndex={0}
       onClick={onPick}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onPick(); }}
-      className="relative transition cursor-pointer overflow-hidden flex flex-col"
-      style={{ backgroundColor: meta.bg, color: meta.fg, minHeight: 118, borderRadius: 10, border: `1px solid ${meta.border}` }}
+      className={`relative transition cursor-pointer overflow-hidden flex flex-col ${kind === "vacant" ? "room-tile-vacant" : ""} ${kind === "occupied" ? "room-tile-running" : ""}`}
+      style={{ ...(kind !== "vacant" ? { backgroundColor: meta.bg, border: `1px solid ${meta.border}` } : {}), color: meta.fg, minHeight: 118, borderRadius: 10 }}
     >
       <div className="px-2 pt-1.5 pb-1 flex-1 min-h-0 min-w-0 flex flex-col">
         <div className="flex items-start justify-between gap-1.5 min-w-0">
@@ -1741,9 +1744,8 @@ const RoomCard = memo(function RoomCard({
                 <div className="truncate">Due: {fmtShortDT(occ.checkOut, occ.checkOutTime)} → ⚠️</div>
               </div>
             ) : (
-              <div className="min-w-0" style={{ color: meta.fgMuted, fontSize: 11 }}>
-                <div className="truncate">{fmtShortDT(occ.checkIn, occ.checkInTime)} →</div>
-                <div className="truncate">{fmtShortDT(occ.checkOut, occ.checkOutTime)} →</div>
+              <div className="room-tile-dates min-w-0" style={{ color: meta.fgMuted }}>
+                {fmtShortDT(occ.checkIn, occ.checkInTime)} → {fmtShortDT(occ.checkOut, occ.checkOutTime)}
               </div>
             )}
             <div className="truncate" style={{ fontSize: 12, fontWeight: 700, color: pending > 0 ? "#DC2626" : meta.fgMuted }}>
@@ -1754,19 +1756,12 @@ const RoomCard = memo(function RoomCard({
                 shared across {sharedRooms} rooms
               </div>
             )}
-            <div className="mt-auto pt-1">
-              <button
-                type="button"
-                style={{
-                  backgroundColor: meta.btnBg,
-                  color: meta.btnFg,
-                  borderRadius: 4, padding: "3px 10px", fontSize: 11, fontWeight: 700, border: "none",
-                }}
-                onClick={(e) => { e.stopPropagation(); onCheckout(occ.bookingId); }}
-              >
-                {kind === "overdue" ? "Checkout Now" : "Checkout"}
-              </button>
-            </div>
+            {kind === "overdue" && (
+              <div className="mt-auto pt-1">
+                <button type="button" style={{ backgroundColor: meta.btnBg, color: meta.btnFg, borderRadius: 4, padding: "3px 10px", fontSize: 11, fontWeight: 700, border: "none" }}
+                  onClick={(e) => { e.stopPropagation(); onCheckout(occ.bookingId); }}>Checkout Now</button>
+              </div>
+            )}
           </>
         )}
 
@@ -1951,7 +1946,6 @@ function RoomStatusModal({
 
         {kind === "occupied" && (
           <div className="grid gap-2">
-            <p className="text-sm text-muted-foreground">Status change not allowed while occupied — check out guest first.</p>
             <Button disabled={!bookingId} onClick={() => bookingId && onCheckout(bookingId)}>Checkout</Button>
             <Button variant="outline" disabled={!bookingId} onClick={() => bookingId && onOpenBooking(bookingId)}>View Booking</Button>
             <Button variant="outline" disabled={!bookingId}
