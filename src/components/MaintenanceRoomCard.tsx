@@ -21,7 +21,7 @@ export function MaintenanceRoomCard({ roomNumber, note, onPick }: {
         <TooltipTrigger asChild>
           <div
             role="button" tabIndex={0} aria-label={`Room ${roomNumber} — Maintenance${note ? ` — ${note}` : ""}`}
-            className="relative flex min-h-[118px] cursor-pointer flex-col overflow-hidden rounded-xl border border-room-cleaning-border bg-[rgba(233,234,236,0.7)] transition focus-visible:outline-2 focus-visible:outline-ring"
+            className="relative flex min-h-[168px] cursor-pointer flex-col overflow-hidden rounded-xl border border-room-cleaning-border bg-[rgba(233,234,236,0.7)] transition focus-visible:outline-2 focus-visible:outline-ring"
             onClick={pick}
             onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); pick(); } }}
             onPointerDown={(event) => {

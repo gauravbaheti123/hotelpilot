@@ -26,3 +26,8 @@
 - [x] Audit all list financial summaries and remove display and unused aggregation calls.
 - [x] Check laptop/tablet cards, tooltips, navigation, list paging and regression suite.
 - [x] 45 regression tests passed; browser checks used a temporary account with isolated network fixtures and no real record writes. Existing pending red contrast is preserved as requested (4.4:1 against default green); real-data RPC parity was not checked because read access cannot execute those functions.
+
+# Fixed Room-tab grid and occupied spacing
+- [x] Fixed 7/4/2 columns and equal 168px cards; occupied content spaced with bottom balance.
+- [x] Verify 1366px, 1822px, tablet and phone layouts, popups and LIVE; preserve all other behavior.
+- [x] Browser fixtures verified both floor grids, all-state 168px heights, one-line dates, bottom balance and non-overlapping food chip at 1366/1822/768/390px; popup, tooltip and LIVE checks passed. All 45 tests passed.

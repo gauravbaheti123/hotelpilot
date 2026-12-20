@@ -1443,7 +1443,7 @@ function RoomGroups({
               {g.name} <span className="text-muted-foreground/60 font-normal">· {g.rooms.length}</span>
             </div>
           </div>
-          <div className={segmentMode === "rooms" ? "grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(100%,145px),1fr))] w-full" : "grid gap-2 grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 w-full"}>
+          <div className={segmentMode === "rooms" ? "room-status-grid grid gap-2 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 w-full" : "grid gap-2 grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 w-full"}>
             {g.rooms.map((r) => (
               segmentMode !== "rooms" ? (
                 <SegmentRoomCard
@@ -1649,7 +1649,7 @@ const RoomCard = memo(function RoomCard({
           ? (e) => { if (e.key === "Enter" || e.key === " ") onPick(); }
           : undefined}
         className="relative transition cursor-pointer overflow-hidden flex flex-col"
-        style={{ backgroundColor: evBg, color: "#ffffff", minHeight: 118, borderRadius: 10 }}
+        style={{ backgroundColor: evBg, color: "#ffffff", minHeight: 168, borderRadius: 10 }}
       >
         <div className="px-2 pt-1.5 pb-1 flex-1 min-h-0 min-w-0 flex flex-col">
           <div className="flex items-start justify-between gap-1.5 min-w-0">
@@ -1726,16 +1726,16 @@ const RoomCard = memo(function RoomCard({
       onClick={onPick}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onPick(); }}
       className={`relative transition cursor-pointer overflow-hidden flex flex-col ${kind === "vacant" ? "room-tile-vacant" : ""} ${kind === "occupied" ? "room-tile-running" : ""}`}
-      style={{ ...(kind !== "vacant" ? { backgroundColor: meta.bg, border: `1px solid ${meta.border}` } : {}), color: meta.fg, minHeight: 118, borderRadius: 10 }}
+      style={{ ...(kind !== "vacant" ? { backgroundColor: meta.bg, border: `1px solid ${meta.border}` } : {}), color: meta.fg, minHeight: 168, borderRadius: 10 }}
     >
-      <div className="px-2 pt-1.5 pb-1 flex-1 min-h-0 min-w-0 flex flex-col">
+      <div className={kind === "occupied" ? "room-running-content flex-1 min-h-0 min-w-0 flex flex-col" : "px-2 pt-1.5 pb-1 flex-1 min-h-0 min-w-0 flex flex-col"}>
         <div className="flex items-start justify-between gap-1.5 min-w-0">
-          <span className="truncate" style={{ color: meta.fg, fontSize: 20, fontWeight: 700, lineHeight: 1 }}>{room.room_number}</span>
+          <span className="truncate" style={{ color: meta.fg, fontSize: kind === "occupied" ? 22 : 20, fontWeight: 700, lineHeight: 1 }}>{room.room_number}</span>
         </div>
 
         {(kind === "occupied" || kind === "overdue") && occ && (
           <>
-            <div className="truncate" style={{ color: meta.fg, fontSize: 13, fontWeight: 700, marginTop: 2 }}>
+            <div className="truncate" style={{ color: meta.fg, fontSize: kind === "occupied" ? 16 : 13, fontWeight: kind === "occupied" ? 600 : 700, marginTop: kind === "occupied" ? 0 : 2 }}>
               {occ.guestName ?? "Guest"}
             </div>
             {kind === "overdue" ? (
@@ -1748,7 +1748,8 @@ const RoomCard = memo(function RoomCard({
                 {fmtShortDT(occ.checkIn, occ.checkInTime)} → {fmtShortDT(occ.checkOut, occ.checkOutTime)}
               </div>
             )}
-            <div className="truncate" style={{ fontSize: 12, fontWeight: 700, color: pending > 0 ? "#DC2626" : meta.fgMuted }}>
+            <div className={kind === "occupied" ? `room-running-balance mt-auto ${hasFood ? "pb-6" : ""}` : ""}>
+            <div className="truncate" style={{ fontSize: kind === "occupied" ? 16 : 12, fontWeight: 700, color: pending > 0 ? "#DC2626" : meta.fgMuted }}>
               {pending > 0 ? `₹${pending.toLocaleString("en-IN")} pending` : "Balance ₹0"}
             </div>
             {pending > 0 && sharedRooms > 1 && (
@@ -1756,6 +1757,7 @@ const RoomCard = memo(function RoomCard({
                 shared across {sharedRooms} rooms
               </div>
             )}
+            </div>
             {kind === "overdue" && (
               <div className="mt-auto pt-1">
                 <button type="button" style={{ backgroundColor: meta.btnBg, color: meta.btnFg, borderRadius: 4, padding: "3px 10px", fontSize: 11, fontWeight: 700, border: "none" }}
