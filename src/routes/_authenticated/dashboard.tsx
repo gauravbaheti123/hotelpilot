@@ -954,14 +954,14 @@ function OwnerDashboard({
             )}
 
             <div className="mt-4 flex flex-wrap gap-3 text-xs text-muted-foreground">
-              <LegendDot style={{ backgroundColor: ROOM_STATUS_COLORS.vacant.bg, border: `1px solid ${ROOM_STATUS_COLORS.vacant.border}` }} label="Vacant" />
-              <LegendDot style={{ backgroundColor: ROOM_STATUS_COLORS.occupied.bg }} label="Occupied" />
+              <LegendDot className="room-tile-vacant" label="Vacant" />
+              <LegendDot style={{ backgroundColor: ROOM_STATUS_COLORS.occupied.bg, borderLeft: "3px solid #2E8B63" }} label="Occupied" />
               <LegendDot style={{ backgroundColor: ROOM_STATUS_COLORS.overdue.bg }} label="Overdue" />
-              <LegendDot style={{ backgroundColor: ROOM_STATUS_COLORS.dirty.bg }} label="Dirty" />
-              <LegendDot style={{ backgroundColor: ROOM_STATUS_COLORS.maintenance.bg }} label="Maintenance" />
+              <LegendDot style={{ backgroundColor: "rgba(253,244,227,0.45)", border: "1px solid rgba(0,0,0,0.05)" }} label="Dirty" />
+              <LegendDot style={{ backgroundColor: "rgba(233,234,236,0.7)" }} label="Maintenance" />
               <LegendDot style={{ backgroundColor: ROOM_STATUS_COLORS.blocked.bg }} label="Event" />
               <LegendDot style={{ backgroundColor: ROOM_STATUS_COLORS.event_in.bg }} label="Event·In" />
-              <LegendDot style={{ backgroundColor: PENDING_FOOD_BADGE.bg }} label="Pending food" />
+              <LegendDot className={segment !== "rooms" ? "segment-room-card segment-room-pending" : undefined} style={segment === "rooms" ? { backgroundColor: PENDING_FOOD_BADGE.bg } : { borderLeft: "3px solid #28766C" }} label="Pending food" />
             </div>
             <div className="mt-4 flex items-center gap-2 border-t pt-3">
               <Label className="text-xs text-muted-foreground">Group rooms by</Label>
@@ -1443,7 +1443,7 @@ function RoomGroups({
               {g.name} <span className="text-muted-foreground/60 font-normal">· {g.rooms.length}</span>
             </div>
           </div>
-          <div className={segmentMode === "rooms" ? "room-status-grid grid gap-2 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 w-full" : "grid gap-2 grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 w-full"}>
+          <div className="room-status-grid grid gap-2 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 w-full">
             {g.rooms.map((r) => (
               segmentMode !== "rooms" ? (
                 <SegmentRoomCard
@@ -1503,8 +1503,6 @@ function SegmentRoomCard({
 }) {
   const amount = pending?.amount ?? 0;
   const hasPending = amount > 0.01;
-  // Palette-driven (property overrides apply): amber = pending, Occupied green = clear.
-  const c = roomStatusColor(hasPending ? "segment_pending" : "occupied");
   const label = segment === "food" ? "Food" : "Laundry";
   return (
     <DropdownMenu>
@@ -1512,33 +1510,32 @@ function SegmentRoomCard({
         <div
           role="button"
           tabIndex={0}
-          className="relative transition cursor-pointer overflow-hidden flex flex-col text-left"
-          style={{ backgroundColor: c.bg, color: c.fg, minHeight: 118, borderRadius: 10 }}
+          className={`segment-room-card room-tile-running relative transition cursor-pointer overflow-hidden flex flex-col text-left ${hasPending ? "segment-room-pending" : ""}`}
+          style={{ minHeight: 168, borderRadius: 10 }}
         >
-      <div className="px-2 pt-1.5 pb-1 flex-1 min-h-0 min-w-0 flex flex-col">
-        <div className="flex items-start justify-between gap-1.5 min-w-0">
-          <span className="truncate" style={{ color: c.fg, fontSize: 20, fontWeight: 700, lineHeight: 1 }}>{room.room_number}</span>
+      <div className="segment-card-content flex-1 min-h-0 min-w-0 flex flex-col">
+        <div className="segment-card-header flex items-start justify-between gap-1 min-w-0">
+          <span className="shrink-0" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1 }}>{room.room_number}</span>
           <span
-            className="font-semibold uppercase tracking-wide rounded-full shrink-0"
-            style={{ backgroundColor: c.btnBg, color: c.btnFg, fontSize: 10, padding: "2px 7px" }}
+            className="segment-card-pill font-semibold uppercase rounded-full shrink-0"
           >
             {label}
           </span>
         </div>
-        <div className="truncate" style={{ color: c.fg, fontSize: 13, fontWeight: 700, marginTop: 2 }}>
+        <div className="truncate" style={{ fontSize: 16, fontWeight: 600 }}>
           {occ?.guestName ?? "Guest"}
         </div>
-        <div className="mt-auto pt-1">
+        <div className="segment-card-bottom mt-auto pt-1 min-w-0">
           {hasPending ? (
             <>
-              <div className="truncate" style={{ fontSize: 12, fontWeight: 700, color: c.fg }}>
+              <div className="segment-card-amount" style={{ fontSize: 16, fontWeight: 700 }}>
                 ₹{amount.toLocaleString("en-IN")} pending
               </div>
-              <div className="truncate" style={{ fontSize: 10, color: c.fgMuted }}>
+              <div className="segment-card-muted" style={{ fontSize: 12 }}>
                 {pending!.count} open bill{pending!.count > 1 ? "s" : ""} · tap to add more
               </div>
             </>
-          ) : null}
+          ) : <div className="segment-card-muted" style={{ fontSize: 12 }}>No open {segment === "food" ? "bill" : "laundry"}</div>}
         </div>
       </div>
         </div>
@@ -2313,16 +2310,16 @@ function TableGroups({
       {Array.from(groups.entries()).map(([area, list]) => (
         <section key={area}>
           <div className="mb-2 text-xs font-medium text-muted-foreground">{area}</div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+          <div className="segment-table-grid grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             {list.map((t) => {
               const bill = bills.get(t.id);
               const tone = bill ? ROOM_STATUS_COLORS.occupied : ROOM_STATUS_COLORS.vacant;
               const body = (
                 <div
-                  className="relative transition cursor-pointer overflow-hidden flex flex-col text-left"
-                  style={{ backgroundColor: tone.bg, borderColor: tone.border ?? undefined, color: tone.fg, minHeight: 118, borderRadius: 10, border: tone.border ? `1px solid ${tone.border}` : undefined }}
+                  className={`relative transition cursor-pointer overflow-hidden flex flex-col text-left ${bill ? "segment-room-card room-tile-running" : "room-tile-vacant"}`}
+                  style={{ color: bill ? undefined : tone.fg, minHeight: 168, borderRadius: 10 }}
                 >
-                  <div className="px-2 pt-1.5 pb-1 flex-1 min-h-0 min-w-0 flex flex-col">
+                  <div className="segment-card-content flex-1 min-h-0 min-w-0 flex flex-col">
                     <div className="flex items-start justify-between gap-1.5 min-w-0">
                       <span className="truncate" style={{ color: tone.fg, fontSize: 20, fontWeight: 700, lineHeight: 1 }}>{t.name}</span>
                       {t.capacity ? <span className="text-[10px] opacity-70">{t.capacity} seats</span> : null}

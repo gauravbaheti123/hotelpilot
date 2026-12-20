@@ -35,3 +35,8 @@
 # Occupied Room-tab chip and dates
 - [x] Move unchanged amber food chip to room-number row and use two larger date lines; retain all other states and logic.
 - [x] Temporary-test-user browser checks passed at 1366/1822/768/390px with isolated fixtures: with/without food, long names, 13px two-line dates, no overflow or chip/number overlap, 168px heights, 7/4/2 columns, popups and LIVE. Compilation and all 45 regression tests passed; no hotel data changed.
+
+# Food/Laundry card alignment
+- [x] Match Food/Laundry and Tables grids, card sizing, spacing and soft highlights; update legend only.
+- [x] Temporary-test-user fixtures passed 1366/1822/768/390/1280px: 7/4/2 grids on both floors and Tables, 168px heights, guest truncation, bottom content, original menus/punch dialogs, Walk-in Sale, LIVE and unchanged Room date markup. All 45 tests and compilation passed; text contrast 6.05:1 or better. No hotel-data changes.
+- Observed separate interaction limitation: closing a punch dialog opened from a room menu left body pointer-events none in the isolated browser check; subsequent tab checks used a reload. Actions/interaction code were deliberately unchanged per visual-only scope; dismissal continuity is not certified.
