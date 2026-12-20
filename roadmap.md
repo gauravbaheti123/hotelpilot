@@ -31,3 +31,7 @@
 - [x] Fixed 7/4/2 columns and equal 168px cards; occupied content spaced with bottom balance.
 - [x] Verify 1366px, 1822px, tablet and phone layouts, popups and LIVE; preserve all other behavior.
 - [x] Browser fixtures verified both floor grids, all-state 168px heights, one-line dates, bottom balance and non-overlapping food chip at 1366/1822/768/390px; popup, tooltip and LIVE checks passed. All 45 tests passed.
+
+# Occupied Room-tab chip and dates
+- [x] Move unchanged amber food chip to room-number row and use two larger date lines; retain all other states and logic.
+- [x] Temporary-test-user browser checks passed at 1366/1822/768/390px with isolated fixtures: with/without food, long names, 13px two-line dates, no overflow or chip/number overlap, 168px heights, 7/4/2 columns, popups and LIVE. Compilation and all 45 regression tests passed; no hotel data changed.

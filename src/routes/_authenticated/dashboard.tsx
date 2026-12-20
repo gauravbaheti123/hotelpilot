@@ -1718,6 +1718,22 @@ const RoomCard = memo(function RoomCard({
     kind === "blocked"
       ? `🎉 ${eventInfo?.eventName ?? "Event"} — ${eventInfo?.guestName ?? "Unassigned"}`
     : null;
+  const foodChip = hasFood && (kind === "occupied" || kind === "overdue") ? (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onPickFood(); }}
+      className={`${kind === "occupied" ? "room-running-food min-w-0" : "absolute"} flex items-center gap-1 font-semibold`}
+      style={{
+        ...(kind === "overdue" ? { right: 6, bottom: 6 } : {}),
+        backgroundColor: PENDING_FOOD_BADGE.bg, color: PENDING_FOOD_BADGE.fg,
+        borderRadius: 999, padding: "2px 8px", fontSize: 10, border: "none",
+      }}
+      title={`${pendingFood!.count} pending KOT${pendingFood!.count === 1 ? "" : "s"}`}
+    >
+      <UtensilsCrossed className="h-3 w-3 shrink-0" />
+      <span className="truncate">₹{pendingFood!.amount.toLocaleString("en-IN")}</span>
+    </button>
+  ) : null;
 
   return (
     <div
@@ -1729,8 +1745,9 @@ const RoomCard = memo(function RoomCard({
       style={{ ...(kind !== "vacant" ? { backgroundColor: meta.bg, border: `1px solid ${meta.border}` } : {}), color: meta.fg, minHeight: 168, borderRadius: 10 }}
     >
       <div className={kind === "occupied" ? "room-running-content flex-1 min-h-0 min-w-0 flex flex-col" : "px-2 pt-1.5 pb-1 flex-1 min-h-0 min-w-0 flex flex-col"}>
-        <div className="flex items-start justify-between gap-1.5 min-w-0">
-          <span className="truncate" style={{ color: meta.fg, fontSize: kind === "occupied" ? 22 : 20, fontWeight: 700, lineHeight: 1 }}>{room.room_number}</span>
+        <div className={kind === "occupied" ? "room-running-header flex items-start justify-between gap-1.5 min-w-0" : "flex items-start justify-between gap-1.5 min-w-0"}>
+          <span className={kind === "occupied" ? "shrink-0" : "truncate"} style={{ color: meta.fg, fontSize: kind === "occupied" ? 22 : 20, fontWeight: 700, lineHeight: 1 }}>{room.room_number}</span>
+          {kind === "occupied" && foodChip}
         </div>
 
         {(kind === "occupied" || kind === "overdue") && occ && (
@@ -1745,10 +1762,11 @@ const RoomCard = memo(function RoomCard({
               </div>
             ) : (
               <div className="room-tile-dates min-w-0" style={{ color: meta.fgMuted }}>
-                {fmtShortDT(occ.checkIn, occ.checkInTime)} → {fmtShortDT(occ.checkOut, occ.checkOutTime)}
+                <div>{fmtShortDT(occ.checkIn, occ.checkInTime)} →</div>
+                <div>{fmtShortDT(occ.checkOut, occ.checkOutTime)}</div>
               </div>
             )}
-            <div className={kind === "occupied" ? `room-running-balance mt-auto ${hasFood ? "pb-6" : ""}` : ""}>
+            <div className={kind === "occupied" ? "room-running-balance mt-auto" : ""}>
             <div className="truncate" style={{ fontSize: kind === "occupied" ? 16 : 12, fontWeight: 700, color: pending > 0 ? "#DC2626" : meta.fgMuted }}>
               {pending > 0 ? `₹${pending.toLocaleString("en-IN")} pending` : "Balance ₹0"}
             </div>
@@ -1774,21 +1792,7 @@ const RoomCard = memo(function RoomCard({
         )}
       </div>
 
-      {hasFood && (kind === "occupied" || kind === "overdue") && (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onPickFood(); }}
-          className="absolute flex items-center gap-1 font-semibold"
-          style={{
-            right: 6, bottom: 6, backgroundColor: PENDING_FOOD_BADGE.bg, color: PENDING_FOOD_BADGE.fg,
-            borderRadius: 999, padding: "2px 8px", fontSize: 10, border: "none",
-          }}
-          title={`${pendingFood!.count} pending KOT${pendingFood!.count === 1 ? "" : "s"}`}
-        >
-          <UtensilsCrossed className="h-3 w-3" />
-          ₹{pendingFood!.amount.toLocaleString("en-IN")}
-        </button>
-      )}
+      {kind === "overdue" && foodChip}
     </div>
   );
 });
