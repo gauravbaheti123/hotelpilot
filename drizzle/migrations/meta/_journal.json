@@ -274,6 +274,13 @@
       "when": 1797745332940,
       "tag": "0038_booking_count_only_list_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797960962815,
+      "tag": "0039_room_shift_ignore_departed_assignments",
+      "breakpoints": true
     }
   ]
 }

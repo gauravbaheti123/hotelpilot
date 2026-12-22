@@ -1,4 +1,7 @@
 # Current tasks
+- [x] Room 303 → 103: fix departed-stay false overlap across shifts/availability/owner corrections; mark live checkout segments ended without rewriting shifted history.
+- [x] Execute requested shift through authenticated room-shift call; live dashboard confirms Room 103 occupied, Room 303 vacant/dirty and ₹3,420 unchanged.
+- [x] Verify departure/real-conflict regressions, compilation and temporary-account cleanup: 48 Vitest tests and 8 read-only SQL cases passed; build OK. Checked through a temporary account; audit actor retained, temporary hotel role removed. No historical bulk backfill performed.
 - [x] Approved indexes: verify equivalents and pg_trgm location, apply three small batches, confirm 26 indexes; reuse seven existing list-index prefixes.
 - [x] Invoices / Food / Laundry: 50-row joined server search, complete filtered totals, stable invoice ordering, URL state, full export, loading/error handling.
 - [x] Bookings / Events: convert after invoice checks; preserve visibility, event ordering, stored amounts, and exact summaries.
